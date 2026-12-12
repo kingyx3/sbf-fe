@@ -131,9 +131,17 @@ async function mockSupply(page, requests) {
 }
 async function showFilters(page, testInfo) {
   if (testInfo.project.name.startsWith("mobile")) {
-    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    const trigger = page.getByRole("button", { name: "Filters", exact: true });
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await trigger.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Filters", exact: true })).toBeVisible();
+    return dialog;
   }
   await expect(page.getByRole("heading", { name: "Filters", exact: true })).toBeVisible();
+  return page;
 }
 
 test("guest cannot enter protected home or payment routes; invalid email is rejected", async ({ page }) => {
@@ -252,9 +260,13 @@ test("successful bundle payment returns to a paid dashboard and pre-order stays 
   expect(dataRequests).toContain(single[0]);
   expect(dataRequests).not.toContain(bundle[1]);
   await expect(page.getByRole("heading", { name: "SBF Dashboard Access" })).toHaveCount(0);
-  await showFilters(page, testInfo);
-  await page.getByRole("button", { name: "Clear Filters" }).click();
-  if (testInfo.project.name.startsWith("mobile")) await page.getByRole("button", { name: "Apply Filters" }).click();
+  const filters = await showFilters(page, testInfo);
+  await filters.getByRole("button", { name: "Clear Filters" }).click();
+  if (testInfo.project.name.startsWith("mobile")) {
+    await filters.getByRole("button", { name: "Apply Filters" }).click();
+    await expect(filters).toBeHidden();
+    await expect(page.getByRole("button", { name: "Filters", exact: true })).toHaveAttribute("aria-expanded", "false");
+  }
   await expect(page.getByRole("heading", { name: "Location Map" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: /Investment Analysis/ })).toBeVisible({ timeout: 45000 });

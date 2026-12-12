@@ -640,7 +640,10 @@ const Filters = forwardRef(({
       >
         <Button
           type="primary"
-          icon={<FilterOutlined />}
+          aria-label="Filters"
+          aria-haspopup="dialog"
+          aria-expanded={isMobileModalVisible}
+          icon={<FilterOutlined aria-hidden="true" />}
           onClick={showModal}
           className="flex items-center gap-2 shadow-lg bg-blue-600 hover:bg-blue-700 border-blue-600 text-white
       dark:bg-gray-700 dark:hover:bg-gray-600 dark:border-gray-600 dark:text-gray-100"
