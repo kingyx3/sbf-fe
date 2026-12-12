@@ -76,7 +76,7 @@ test.beforeEach(async ({ page, request }) => {
 async function login(page, request, email = "e2e-" + randomUUID() + "@example.com") {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Get started free" })).toBeVisible();
-  await page.locator('input[type="email"]').fill(email);
+  await page.getByRole("textbox", { name: "Email address" }).fill(email);
   await page.locator('form button[type="submit"]').click();
   await expect(page.getByText(/check your inbox/i)).toBeVisible();
   await expect(page.locator('form button[type="submit"]')).toBeDisabled();
@@ -282,4 +282,36 @@ test("unlimited entitlement opens the latest released dashboard without an upsel
   expect(dataRequests).toContain(single[0]);
   expect(dataRequests).not.toContain(bundle[1]);
   await expect(page.getByRole("heading", { name: "Unlock another dashboard" })).toHaveCount(0);
+});
+
+test("pre-order-only buyers see pending access instead of an infinite spinner", async ({ page, request }) => {
+  const { uid } = await login(page, request);
+  await grant(request, uid, [bundle[1]]);
+  await expect(page.getByRole("heading", { name: "No released dashboards yet" })).toBeVisible();
+  await expect(page.getByText("Pending: " + bundle[1])).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Investment Analysis/ })).toHaveCount(0);
+  const select = page.getByRole("combobox");
+  await expect(select.locator("option", { hasText: bundle[1] })).toHaveCount(0);
+});
+
+test("live entitlement revocation clears the paid dashboard without reloading", async ({ page, request }) => {
+  const { uid } = await login(page, request);
+  const dataRequests = [];
+  await mockSupply(page, dataRequests);
+  await grant(request, uid, [single[0]]);
+  await expect(page.getByRole("heading", { name: /Investment Analysis/ })).toBeVisible({ timeout: 45000 });
+  const revoked = await request.delete(DOCUMENTS + "/access/" + uid + "-" + single[0], {
+    headers: { Authorization: "Bearer owner" },
+  });
+  expect(revoked.ok(), await revoked.text()).toBeTruthy();
+  await expect(page.getByRole("heading", { name: "SBF Dashboard Access" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Investment Analysis/ })).toHaveCount(0);
+});
+
+test("settled empty supply data has a recovery state rather than a blank dashboard", async ({ page, request }) => {
+  const { uid } = await login(page, request);
+  await mockCallable(page, "getJsonFile", () => ({ body: { result: { data: [] } } }));
+  await grant(request, uid, [single[0]]);
+  await expect(page.getByRole("heading", { name: "No units available for this launch" })).toBeVisible({ timeout: 45000 });
+  await expect(page.getByRole("button", { name: "Refresh data" })).toBeEnabled();
 });
