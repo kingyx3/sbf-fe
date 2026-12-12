@@ -1,188 +1,99 @@
-import React, { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { collection, query, where, onSnapshot } from "firebase/firestore";
+import React, { useMemo, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
-import { auth, db, functions } from "../../config/firebaseConfig";
-import { envVars } from "../../config/envConfig";
-
+import { auth, functions } from "../../config/firebaseConfig";
 import useListSbfCodes from "../../hooks/useListSBFCodes";
+import useDashboardAccess from "../../hooks/useDashboardAccess";
 import LoadingSpinner from "../../components/LoadingSpinner";
+import NetworkErrorBoundary from "../../components/NetworkErrorBoundary";
 import Dashboard from "../../components/dashboard";
 import PurchaseDashboardBlock from "./purchase/PurchaseDashboardBlock";
 import SimpleDashboardUpsell from "./purchase/SimpleDashboardUpsell";
-import { sortSBFCodesChronologically } from "../../components/helpers";
+import { deriveAccess } from "./accessModel";
 
-const HomeScreen = ({ isDarkMode, footerHeight, isFooterVisible }) => {
-  const navigate = useNavigate();
-
-  const [loading, setLoading] = useState(true);
+const HomeScreen = ({ user, isDarkMode }) => {
   const [paymentLoading, setPaymentLoading] = useState(false);
-  const [availableDashboards, setAvailableDashboards] = useState([]);
-  const [selectedPurchase, setSelectedPurchase] = useState([]);
-  const [boughtAccess, setBoughtAccess] = useState(false);
-  const [hasUnlimitedAccess, setHasUnlimitedAccess] = useState(false);
-  const [userId, setUserId] = useState(null);
-  const [paymentDocCount, setPaymentDocCount] = useState(null);
-  const [latestSbfCode, setLatestSbfCode] = useState(null);
-  const [accessibleSbfCodes, setAccessibleSbfCodes] = useState([]);
-  // Store paid codes in state so the derived-codes effect can react to them
-  const [paidSbfCodes, setPaidSbfCodes] = useState(null);
-
-  const { dashboards: allDashboards, isLoading: isLoadingSbfCodes } = useListSbfCodes();
-
-  // Effect 1: Auth + Firestore access snapshot — no allDashboards dependency,
-  // so it never re-subscribes when the SBF code list updates.
-  useEffect(() => {
-    if (envVars.testMode) {
-      setPaidSbfCodes(new Set(["Unlimited"]));
-      setPaymentDocCount(1);
-      setBoughtAccess(true);
-      setHasUnlimitedAccess(true);
-      setLoading(false);
-      return;
-    }
-
-    // Hold the snapshot unsubscriber so the effect cleanup can reach it
-    let unsubscribeSnapshot = null;
-
-    const unsubscribeAuth = auth.onAuthStateChanged((currentUser) => {
-      // Clean up any previous snapshot listener (e.g. if auth user changes)
-      if (unsubscribeSnapshot) {
-        unsubscribeSnapshot();
-        unsubscribeSnapshot = null;
-      }
-
-      if (!currentUser) {
-        setLoading(false);
-        return;
-      }
-
-      setUserId(currentUser.uid);
-
-      const q = query(collection(db, "access"), where("userId", "==", currentUser.uid));
-      let isFirstLoad = true;
-
-      unsubscribeSnapshot = onSnapshot(
-        q,
-        (snapshot) => {
-          const codes = new Set();
-          snapshot.forEach((doc) => codes.add(doc.data().sbfCode.trim()));
-
-          const hasUnlimited = codes.has("Unlimited");
-
-          setPaymentDocCount(snapshot.size);
-          setPaidSbfCodes(codes);
-          setBoughtAccess(hasUnlimited || codes.size > 0);
-          setHasUnlimitedAccess(hasUnlimited);
-
-          if (isFirstLoad) {
-            setLoading(false);
-            isFirstLoad = false;
-          }
-        },
-        (error) => {
-          console.error("Access snapshot error:", error);
-          if (isFirstLoad) {
-            setLoading(false);
-            isFirstLoad = false;
-          }
-        }
-      );
-    });
-
-    return () => {
-      unsubscribeAuth();
-      if (unsubscribeSnapshot) unsubscribeSnapshot();
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Effect 2: Derive accessible / available SBF codes whenever the source data changes.
-  // Runs when allDashboards loads OR when paidSbfCodes updates — no subscription side-effects.
-  useEffect(() => {
-    if (!allDashboards?.length || paidSbfCodes === null) return;
-
-    if (envVars.testMode) {
-      const all = allDashboards.filter((d) => !d.preOrder).map((d) => d.name);
-      const sorted = sortSBFCodesChronologically(all);
-      setLatestSbfCode(sorted[0] ?? null);
-      setAccessibleSbfCodes(sorted);
-      setAvailableDashboards(["Jul2025"]);
-      return;
-    }
-
-    const nonPreOrders = allDashboards.filter((d) => !d.preOrder).map((d) => d.name);
-
-    if (paidSbfCodes.has("Unlimited") || paidSbfCodes.size > 0) {
-      const accessible = paidSbfCodes.has("Unlimited")
-        ? nonPreOrders
-        : nonPreOrders.filter((name) => paidSbfCodes.has(name));
-
-      const sorted = sortSBFCodesChronologically(accessible);
-      setLatestSbfCode(sorted[0] ?? null);
-      setAccessibleSbfCodes(sorted);
-    }
-
-    setAvailableDashboards(allDashboards.filter(({ name }) => !paidSbfCodes.has(name)));
-  }, [allDashboards, paidSbfCodes]);
+  const [selection, setSelection] = useState({ key: "", items: [] });
+  const checkoutPending = useRef(false);
+  const { dashboards, isLoading, error: catalogError } = useListSbfCodes();
+  const { snapshot, retry } = useDashboardAccess(user?.uid);
+  const codes = snapshot?.codes;
+  const access = useMemo(() => deriveAccess(dashboards, codes), [dashboards, codes]);
+  // Changing entitlements invalidates previous selections and dashboard filters.
+  const accessKey = JSON.stringify([snapshot?.uid, codes, access.accessibleCodes]);
+  const selectedPurchase = selection.key === accessKey ? selection.items : [];
+  const setSelectedPurchase = items => setSelection({ key: accessKey, items });
 
   const handleCheckout = async () => {
+    if (checkoutPending.current || !snapshot || snapshot.error) return;
+    const productCodes = [...new Set(selectedPurchase.map(item => item.name))];
+    if (!productCodes.length || access.unlimited ||
+        productCodes.some(code => codes.includes(code)) ||
+        (access.hasAccess && productCodes.some(code => !access.availableDashboards.some(item => item.name === code)))) return;
+    checkoutPending.current = true;
     setPaymentLoading(true);
     try {
-      const email = auth.currentUser?.email || "test@gmail.com";
-      const productCodes = selectedPurchase.map((d) => d.name);
+      const email = auth.currentUser?.email;
+      if (!email || auth.currentUser.uid !== snapshot.uid) throw new Error("Sign in again to continue");
       const createCheckoutSession = httpsCallable(functions, "createCheckoutSession");
       const result = await createCheckoutSession({ email, productCodes });
       window.location.href = result.data.url;
     } catch (error) {
       console.error("Payment Error:", error);
       alert("Payment failed. Please try again.");
+      checkoutPending.current = false;
       setPaymentLoading(false);
     }
   };
 
-  // Don't render Dashboard until all identifiers are ready — including latestSbfCode,
-  // which is derived in Effect 2. Without this guard, Dashboard mounts with
-  // selectedSbfCode = null, the query is disabled, and React Query v5 returns
-  // isLoading = false, causing a blank screen.
-  const isDataReady = envVars.testMode
-    ? paymentDocCount !== null && latestSbfCode !== null
-    : userId !== null && paymentDocCount !== null && latestSbfCode !== null;
+  if (!snapshot || isLoading) return <LoadingSpinner />;
+  if (snapshot.error) return <NetworkErrorBoundary error={snapshot.error} retry={retry} />;
 
-  if (loading || isLoadingSbfCodes || (boughtAccess && !isDataReady)) {
-    return <LoadingSpinner />;
-  }
+  const upsell = !access.unlimited && access.availableDashboards.length > 0 && (
+    <SimpleDashboardUpsell
+      key={accessKey}
+      availableDashboards={access.availableDashboards}
+      selectedPurchase={selectedPurchase}
+      setSelectedPurchase={setSelectedPurchase}
+      handleCheckout={handleCheckout}
+      paymentLoading={paymentLoading}
+    />
+  );
 
   return (
     <div className="relative min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
-      {boughtAccess ? (
-        <main className="lg:ml-80 px-2 max-w-full">
-          <Dashboard
-            isDarkMode={isDarkMode}
-            userId={userId}
-            paymentDocCount={paymentDocCount}
-            latestSbfCode={latestSbfCode}
-            accessibleSbfCodes={accessibleSbfCodes}
-            footerHeight={footerHeight}
-            isFooterVisible={isFooterVisible}
-          />
-          {availableDashboards.length > 0 && !hasUnlimitedAccess && (
-            <SimpleDashboardUpsell
-              availableDashboards={availableDashboards}
-              selectedPurchase={selectedPurchase}
-              setSelectedPurchase={setSelectedPurchase}
-              handleCheckout={handleCheckout}
-              paymentLoading={paymentLoading}
-            />
-          )}
-        </main>
-      ) : (
+      {!access.hasAccess ? (
         <PurchaseDashboardBlock
-          availableDashboards={availableDashboards}
+          availableDashboards={access.availableDashboards}
           selectedPurchase={selectedPurchase}
           setSelectedPurchase={setSelectedPurchase}
           handleCheckout={handleCheckout}
           paymentLoading={paymentLoading}
         />
+      ) : access.accessibleCodes.length ? (
+        <div className="lg:ml-80 px-2 max-w-full">
+          <Dashboard
+            key={accessKey}
+            isDarkMode={isDarkMode}
+            userId={snapshot.uid}
+            paymentDocCount={snapshot.count}
+            latestSbfCode={access.accessibleCodes[0]}
+            accessibleSbfCodes={access.accessibleCodes}
+          />
+          {upsell}
+        </div>
+      ) : catalogError ? (
+        <NetworkErrorBoundary
+          error={{ message: "Unable to load your dashboard catalogue. Please try again." }}
+          retry={() => window.location.reload()}
+        />
+      ) : (
+        <div className="max-w-lg mx-auto my-12 p-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+          <h2 className="text-xl font-semibold">No released dashboards yet</h2>
+          <p className="mt-2 text-sm">Your access is recorded. Pre-ordered dashboards will become available when released.</p>
+          {access.pendingCodes.length > 0 && <p className="mt-3 text-sm">Pending: {access.pendingCodes.join(", ")}</p>}
+          <button type="button" className="mt-4 text-brand-600 underline" onClick={() => { try { localStorage.removeItem("cachedSbfCodes"); } catch {} window.location.reload(); }}>Refresh availability</button>
+          {upsell}
+        </div>
       )}
     </div>
   );
