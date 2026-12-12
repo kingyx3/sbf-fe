@@ -121,16 +121,16 @@ const LoginScreen = () => {
 
   return (
     <div className="mx-auto max-w-6xl px-1 sm:px-4 pb-6">
-      <section className="grid gap-7 lg:gap-16 lg:grid-cols-[minmax(0,1fr)_360px] items-center pt-7 sm:pt-12 lg:pt-14 pb-10 lg:pb-14">
+      <section className="grid gap-5 lg:gap-12 lg:grid-cols-[minmax(0,1fr)_360px] items-center pt-4 sm:pt-8 lg:pt-12 pb-7 lg:pb-10">
         <LandingIntro />
 
         <section id="sign-in" aria-labelledby="sign-in-heading" className="scroll-mt-20 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-5 sm:p-7 shadow-card">
-          <h2 id="sign-in-heading" className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">Sign in or create an account</h2>
-          <p className="mt-2 mb-5 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
-            Already bought a dashboard? Use the same email to access it. New here? Create an account at no charge.
+          <h2 id="sign-in-heading" className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">Get started</h2>
+          <p className="mt-1 mb-4 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+            Create a free account or sign in.
           </p>
           <Button
-            variant="secondary"
+            variant="primary"
             size="lg"
             className="w-full"
             icon={<GoogleIcon />}
@@ -140,7 +140,7 @@ const LoginScreen = () => {
             Continue with Google
           </Button>
 
-          <Divider label="or sign in with email" className="my-5" />
+          <Divider label="or sign in with email" className="my-3" />
 
           <form onSubmit={(e) => { e.preventDefault(); sendSignInEmail(); }} className="space-y-3">
             <label htmlFor="sign-in-email" className="block text-sm font-medium text-gray-700 dark:text-gray-200">Email address</label>
@@ -156,8 +156,8 @@ const LoginScreen = () => {
               disabled={loading}
               className="min-h-[44px] text-base sm:text-sm"
             />
-            <p id="email-help" className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">We'll email you a secure sign-in link. No password needed.</p>
-            <Button type="submit" size="lg" className="w-full" loading={loading} disabled={cooldown}>
+            <p id="email-help" className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">No password needed.</p>
+            <Button type="submit" variant="secondary" size="lg" className="w-full" loading={loading} disabled={cooldown}>
               {cooldown ? `Resend in ${countdown}s` : loading ? "Sending link…" : "Email me a sign-in link"}
             </Button>
           </form>
@@ -169,8 +169,8 @@ const LoginScreen = () => {
             <p role="alert" className="mt-4 rounded-lg bg-red-50 dark:bg-red-900/20 p-3 text-sm leading-relaxed text-red-800 dark:text-red-300">{error}</p>
           )}
 
-          <p className="mt-5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-            By continuing, you agree to our <a href="/terms-of-service" className="underline hover:text-brand-700 dark:hover:text-brand-300">Terms</a> and <a href="/privacy-policy" className="underline hover:text-brand-700 dark:hover:text-brand-300">Privacy Policy</a>.
+          <p className="mt-3 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+            Already purchased? Use the same email. By continuing, you agree to our <a href="/terms-of-service" className="underline hover:text-brand-700 dark:hover:text-brand-300">Terms</a> and <a href="/privacy-policy" className="underline hover:text-brand-700 dark:hover:text-brand-300">Privacy Policy</a>.
           </p>
         </section>
       </section>

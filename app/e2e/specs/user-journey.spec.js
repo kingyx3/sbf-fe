@@ -75,7 +75,7 @@ test.beforeEach(async ({ page, request }) => {
 
 async function login(page, request, email = "e2e-" + randomUUID() + "@example.com") {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Sign in or create an account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible();
   await page.getByRole("textbox", { name: "Email address" }).fill(email);
   await page.locator('form button[type="submit"]').click();
   await expect(page.getByText(/check your inbox/i)).toBeVisible();
@@ -148,7 +148,7 @@ test("guest cannot enter protected home or payment routes; invalid email is reje
   for (const url of ["/home", "/business", "/payment-success", "/payment-failure"]) {
     await page.goto(url);
     await expect(page).toHaveURL(ORIGIN + "/");
-    await expect(page.getByRole("heading", { name: "Sign in or create an account" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible();
   }
   await page.locator('form button[type="submit"]').click();
   await expect(page.getByText(/Please enter a valid email address/)).toBeVisible();
@@ -316,28 +316,26 @@ test("settled empty supply data has a recovery state rather than a blank dashboa
   await expect(page.getByRole("button", { name: "Refresh data" })).toBeEnabled();
 });
 
-test("landing page explains the product and prices before sign-in", async ({ page }, testInfo) => {
+test("landing page encourages sign-up and keeps plan pricing behind authentication", async ({ page }, testInfo) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Find an HDB balance flat that fits your life." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sign in or create an account" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Find your next HDB flat." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Get started", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeInViewport();
   await expect(page.getByRole("textbox", { name: "Email address" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
   await expect(page.getByText(/Historical sample from Jul 2025/)).toBeVisible();
-  await page.getByRole("link", { name: "See plans and pricing" }).click();
-  const pricing = page.getByRole("region", { name: "Simple, one-time pricing" });
-  await expect(pricing.getByRole("heading", { name: "Single launch" })).toBeVisible();
-  await expect(pricing.getByRole("heading", { name: "Two-launch bundle" })).toBeVisible();
-  await expect(pricing.getByRole("heading", { name: "Lifetime access" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /pricing|single launch|two-launch bundle|lifetime access/i })).toHaveCount(0);
   for (const key of ["singleDashboardPrice", "bundleDashboardPrice", "unlimitedDashboardPrice"]) {
     const match = configSource.match(new RegExp(key + ':\\s*"([^"]+)"'));
     expect(match).not.toBeNull();
-    const price = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(match[1]));
-    await expect(pricing.getByText(price, { exact: true })).toBeVisible();
+    const amount = Number(match[1]);
+    for (const digits of [0, 2]) {
+      const price = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD", currencyDisplay: "narrowSymbol", minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(amount);
+      await expect(page.getByText(price, { exact: true })).toHaveCount(0);
+    }
   }
-  await page.getByRole("link", { name: "Sign in to choose a plan" }).click();
-  await expect(page.getByRole("textbox", { name: "Email address" })).toBeInViewport();
-  // Capture both profiles for human visual review without changing the gate.
+  await page.getByRole("link", { name: "Get started", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Get started", exact: true })).toBeInViewport();
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await testInfo.attach("landing-page", { body: await page.screenshot({ fullPage: true, animations: "disabled" }), contentType: "image/png" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
