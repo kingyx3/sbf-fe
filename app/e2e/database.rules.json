@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "loginEvents": {
+      ".write": true,
+      ".read": false
+    }
+  }
+}

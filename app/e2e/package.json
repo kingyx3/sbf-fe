@@ -1,0 +1,12 @@
+{
+  "name": "sbfhero-e2e",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:local": "firebase emulators:exec --project demo-sbfhero-e2e --config firebase.json --only auth,firestore,database \"npm test\""
+  },
+  "devDependencies": {
+    "@playwright/test": "1.51.1",
+    "firebase-tools": "14.0.0"
+  }
+}
