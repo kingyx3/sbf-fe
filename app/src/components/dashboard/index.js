@@ -33,9 +33,10 @@ const Card = ({ children, className = "" }) => (
 const Dashboard = ({ isDarkMode, userId, paymentDocCount, latestSbfCode, accessibleSbfCodes }) => {
   const [selectedSbfCode, setSelectedSbfCode] = useState(latestSbfCode);
   // null = filters haven't run yet; [] = filters ran and returned nothing
-  const [filteredData, setFilteredData] = useState(null);
+  const [filteredResult, setFilteredResult] = useState(null);
   const [includeLrt, setIncludeLrt] = useState(false);
   const [loadingTimeout, setLoadingTimeout] = useState(false);
+  const [retryAttempt, setRetryAttempt] = useState(0);
   const filtersRef = useRef();
 
   let {
@@ -55,6 +56,7 @@ const Dashboard = ({ isDarkMode, userId, paymentDocCount, latestSbfCode, accessi
   const {
     demandData,
     capturedAt,
+    isFetching: isFetchingDemand,
     isLoading: isLoadingDemand,
     error: demandError,
     refetch: refetchDemand,
@@ -64,22 +66,20 @@ const Dashboard = ({ isDarkMode, userId, paymentDocCount, latestSbfCode, accessi
     csvData = testData;
   }
 
-  // Stable callback — setFilteredData is always stable so no deps needed
-  const handleFilter = useCallback((filteredResults) => {
-    setFilteredData(filteredResults);
-  }, []);
-
-  // Reset filteredData to null whenever csvData changes so we don't flash a stale empty state
-  useEffect(() => {
-    setFilteredData(null);
-  }, [csvData]);
+  // Keep results associated with the dataset that produced them. Resetting
+  // in a parent effect can overwrite the child's initial filter calculation.
+  const handleFilter = useCallback((rows) => {
+    setFilteredResult({ data: csvData, code: selectedSbfCode, rows });
+  }, [csvData, selectedSbfCode]);
+  const filteredData = filteredResult?.data === csvData &&
+    filteredResult?.code === selectedSbfCode ? filteredResult.rows : null;
 
   // Timeout: only for the initial network fetch, not for settled states
   useEffect(() => {
     if (!isLoadingCSV || envVars.testMode || csvData?.length) return;
     const id = setTimeout(() => setLoadingTimeout(true), LOADING_TIMEOUT_MS);
     return () => clearTimeout(id);
-  }, [isLoadingCSV, csvData?.length]);
+  }, [isLoadingCSV, csvData?.length, selectedSbfCode, retryAttempt]);
 
   // Clear timeout flag once loading resolves
   useEffect(() => {
@@ -88,13 +88,13 @@ const Dashboard = ({ isDarkMode, userId, paymentDocCount, latestSbfCode, accessi
 
   const handleRetry = () => {
     setLoadingTimeout(false);
-    if (csvError) refetchCSV();
+    setRetryAttempt(attempt => attempt + 1);
+    if (csvError || loadingTimeout) refetchCSV();
     if (demandError) refetchDemand();
   };
 
-  const hasAuthError =
-    csvError?.code === 'unauthenticated' || demandError?.code === 'unauthenticated' ||
-    csvError?.code === 'permission-denied' || demandError?.code === 'permission-denied';
+  const isAuthError = error => ["unauthenticated", "permission-denied"].includes(error?.code?.split("/").pop());
+  const hasAuthError = isAuthError(csvError) || isAuthError(demandError);
 
   if (hasAuthError || (csvError && !csvData?.length) || loadingTimeout) {
     const primaryError = csvError || demandError || {
@@ -106,7 +106,7 @@ const Dashboard = ({ isDarkMode, userId, paymentDocCount, latestSbfCode, accessi
       <NetworkErrorBoundary
         error={primaryError}
         retry={handleRetry}
-        isRetrying={isFetchingCSV || isLoadingDemand}
+        isRetrying={!loadingTimeout && (isFetchingCSV || isLoadingDemand)}
       />
     );
   }
@@ -125,13 +125,13 @@ const Dashboard = ({ isDarkMode, userId, paymentDocCount, latestSbfCode, accessi
   const isDemandLoading = isLoadingDemand && !demandData?.length;
   // null = still filtering; [] = genuinely empty after filter
   const isFilterPending = filteredData === null && csvData?.length > 0;
-  const shouldShowEmptyState = !isFilterPending && csvData?.length > 0 && filteredData?.length === 0;
+  const shouldShowEmptyState = !isFilterPending && (csvData?.length === 0 || filteredData?.length === 0);
   const hasMissingDemandData = !isLoadingDemand && !demandData?.length && selectedSbfCode;
 
   return (
     <div className="animate-fade-in">
       <ConnectionStatusBar
-        isRefetching={isRefetchingCSV || demandData?.isFetching}
+        isRefetching={isRefetchingCSV || isFetchingDemand}
         isUsingCachedData={!!csvData && isRefetchingCSV}
         isDarkMode={isDarkMode}
       />
@@ -162,20 +162,20 @@ const Dashboard = ({ isDarkMode, userId, paymentDocCount, latestSbfCode, accessi
         accessibleSbfCodes={accessibleSbfCodes}
       />
 
-      {isFilterPending ? null : shouldShowEmptyState ? (
+      {isFilterPending ? <DashboardLoadingSpinner loadingMessage="Applying filters..." /> : shouldShowEmptyState ? (
         <div className="mx-4 mt-6">
           <Card className="p-12 text-center">
             <svg className="mx-auto h-12 w-12 text-gray-300 dark:text-gray-600 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
                 d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <h3 className="text-base font-semibold text-gray-700 dark:text-gray-300 mb-2">No units match your filters</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">Try adjusting your filter criteria to see available units.</p>
+            <h3 className="text-base font-semibold text-gray-700 dark:text-gray-300 mb-2">{csvData?.length === 0 ? "No units available for this launch" : "No units match your filters"}</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">{csvData?.length === 0 ? "Supply data may not be available yet. Check again later." : "Try adjusting your filter criteria to see available units."}</p>
             <button
-              onClick={() => filtersRef.current?.resetFilters()}
+              onClick={() => csvData?.length === 0 ? refetchCSV() : filtersRef.current?.resetFilters()}
               className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white transition-colors shadow-sm"
             >
-              Reset Filters
+              {csvData?.length === 0 ? "Refresh data" : "Reset Filters"}
             </button>
           </Card>
         </div>

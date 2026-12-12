@@ -120,7 +120,7 @@ const DataTable = ({ data, isDarkMode, includeLrt }) => {
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-brand-600 hover:bg-brand-700 text-white transition-colors shadow-sm"
         >
           <ArrowDownTrayIcon className="h-3.5 w-3.5" />
-          Export CSV
+          Export page CSV
         </button>
       </div>
 
@@ -133,13 +133,13 @@ const DataTable = ({ data, isDarkMode, includeLrt }) => {
                   {headerGroup.headers.map((header) => (
                     <th
                       key={header.id}
-                      onClick={header.column.getToggleSortingHandler()}
+                      aria-sort={header.column.getIsSorted() === "asc" ? "ascending" : header.column.getIsSorted() === "desc" ? "descending" : "none"}
                       className={[
                         "px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 whitespace-nowrap",
                         header.column.getCanSort() ? "cursor-pointer select-none hover:text-gray-900 dark:hover:text-gray-200" : "",
                       ].join(" ")}
                     >
-                      <div className="flex items-center gap-1">
+                      <button type="button" disabled={!header.column.getCanSort()} onClick={header.column.getToggleSortingHandler()} className="flex items-center gap-1 text-left focus-ring">
                         {flexRender(header.column.columnDef.header, header.getContext())}
                         {header.column.getIsSorted() === "asc" && (
                           <ChevronUpIcon className="h-3 w-3 text-brand-500 shrink-0" />
@@ -150,7 +150,7 @@ const DataTable = ({ data, isDarkMode, includeLrt }) => {
                         {header.column.getCanSort() && !header.column.getIsSorted() && (
                           <span className="h-3 w-3 shrink-0 opacity-0 group-hover:opacity-40">↕</span>
                         )}
-                      </div>
+                      </button>
                     </th>
                   ))}
                 </tr>
@@ -226,7 +226,8 @@ const exportToCSV = (rows, columns, filename = "sbf-units.csv") => {
     ...rows.map(row =>
       keys.map(key => {
         const cell = row.original[key];
-        return typeof cell === "string" && cell.includes(",") ? `"${cell}"` : (cell ?? "");
+        const value = cell == null ? "" : String(cell);
+        return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
       }).join(",")
     ),
   ].join("\n");
@@ -238,6 +239,7 @@ const exportToCSV = (rows, columns, filename = "sbf-units.csv") => {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(link.href), 0);
 };
 
 export default DataTable;

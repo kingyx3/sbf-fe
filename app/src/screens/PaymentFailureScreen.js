@@ -31,7 +31,7 @@ const PaymentFailureScreen = () => {
           Payment Failed
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 leading-relaxed">
-          Something went wrong processing your payment. No charge has been made. Please try again.
+          Your checkout did not complete. Check your payment status before retrying.
         </p>
 
         <div className="mb-6 flex items-center justify-center gap-1.5">

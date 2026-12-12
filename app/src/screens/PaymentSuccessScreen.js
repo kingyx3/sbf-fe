@@ -31,7 +31,7 @@ const PaymentSuccessScreen = () => {
           Payment Successful
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 leading-relaxed">
-          Your subscription is now active. Welcome to full access of the SBF Hero dashboard.
+          We’ll show your purchased dashboards once payment confirmation is received. Pre-orders become available when released.
         </p>
 
         <div className="mb-6 flex items-center justify-center gap-1.5">
