@@ -11,15 +11,15 @@ import {
   signInWithPopup,
   signInWithRedirect,
 } from "firebase/auth";
-import { auth } from "../config/firebaseConfig";
+import { auth, useE2EEmulators } from "../config/firebaseConfig";
 import { envVars } from "../config/envConfig";
 import { logLoginAttempt, logLoginSuccess, logLoginFailure } from "../utils/loginEventLogger";
 import { Button, Input, Divider, Badge } from "../components/ui";
 
 const actionCodeSettings = {
-  url: envVars.WEB_URL,
+  url: useE2EEmulators ? window.location.origin : envVars.WEB_URL,
   handleCodeInApp: true,
-  linkDomain: envVars.WEB_DOMAIN,
+  ...(!useE2EEmulators && { linkDomain: envVars.WEB_DOMAIN }),
 };
 
 const FEATURES = [
