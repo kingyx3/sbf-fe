@@ -1,0 +1,9 @@
+// Local fixture rules only. Never deploy these to any Firebase project.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /system/config { allow read: if request.auth != null; }
+    match /access/{id} { allow read: if request.auth != null && resource.data.userId == request.auth.uid; }
+    match /demand/{id} { allow read: if request.auth != null; }
+  }
+}
