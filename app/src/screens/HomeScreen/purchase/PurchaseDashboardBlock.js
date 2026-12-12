@@ -33,7 +33,12 @@ const PurchaseDashboardBlock = ({
     if (names.length === 1 && names[0] === "Unlimited") {
       return [{ name: "Unlimited", preOrder: false }];
     }
-    return availableDashboards.filter((d) => names.includes(d.name));
+    // The configured offer determines what is purchased. The dashboard catalog
+    // may be stale or may not yet include an advertised future exercise.
+    // Never silently downgrade a bundle to a single-dashboard purchase.
+    return names.map((name) =>
+      availableDashboards.find((dashboard) => dashboard.name === name) || { name }
+    );
   };
 
   // Lookup dashboard details
