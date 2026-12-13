@@ -59,7 +59,7 @@ function App() {
                       path="/home"
                       element={
                         <ProtectedRoute user={user}>
-                          <HomeScreen isDarkMode={isDarkMode} />
+                          <HomeScreen key={user?.uid} user={user} isDarkMode={isDarkMode} />
                         </ProtectedRoute>
                       }
                     />

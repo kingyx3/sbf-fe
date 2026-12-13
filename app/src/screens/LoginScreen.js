@@ -11,14 +11,15 @@ import {
   signInWithPopup,
   signInWithRedirect,
 } from "firebase/auth";
-import { auth } from "../config/firebaseConfig";
+import { auth, useE2EEmulators } from "../config/firebaseConfig";
 import { envVars } from "../config/envConfig";
+import { LandingExample } from "./landing/LandingContent";
 import { logLoginAttempt, logLoginSuccess, logLoginFailure } from "../utils/loginEventLogger";
 
 const actionCodeSettings = {
-  url: envVars.WEB_URL,
+  url: useE2EEmulators ? window.location.origin : envVars.WEB_URL,
   handleCodeInApp: true,
-  linkDomain: envVars.WEB_DOMAIN,
+  ...(!useE2EEmulators && { linkDomain: envVars.WEB_DOMAIN }),
 };
 
 const LoginScreen = () => {
@@ -181,7 +182,7 @@ const LoginScreen = () => {
           </div>
 
           {/* Login Card */}
-          <div className="relative">
+          <div id="sign-in" className="relative scroll-mt-20">
             {/* Glow effect */}
             <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl blur opacity-25 dark:opacity-40"></div>
             
@@ -221,7 +222,7 @@ const LoginScreen = () => {
               </form>
 
               {message && (
-                <div className="mt-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg text-center">
+                <div role="status" className="mt-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg text-center">
                   <p className="text-green-700 dark:text-green-400 font-medium">
                     <span className="mr-2">📧</span>
                     {message}
@@ -236,7 +237,7 @@ const LoginScreen = () => {
               )}
 
               {error && (
-                <div className="mt-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-center">
+                <div role="alert" className="mt-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-center">
                   <p className="text-red-700 dark:text-red-400 font-medium">
                     <span className="mr-2">⚠️</span>
                     {error}
@@ -303,6 +304,8 @@ const LoginScreen = () => {
           </div>
         </div>
       </div>
+
+      <LandingExample />
 
       {/* Enhanced Features Section */}
       <div className="mt-16 px-4 max-w-7xl mx-auto">
@@ -473,6 +476,8 @@ const FeatureCard = ({ icon, title, description, color = "blue" }) => {
 const Input = ({ type, value, onChange, placeholder, className }) => (
   <input
     type={type}
+    aria-label="Email address"
+    autoComplete="email"
     value={value}
     onChange={onChange}
     placeholder={placeholder}
