@@ -76,10 +76,10 @@ test.beforeEach(async ({ page, request }) => {
 async function login(page, request, email = "e2e-" + randomUUID() + "@example.com") {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Join SBFHERO Today" })).toBeVisible();
-  await page.getByPlaceholder("Enter your email").fill(email);
-  await page.getByRole("button", { name: /Continue with Email/ }).click();
-  await expect(page.getByText(/check your inbox or spam/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /Continue with Email/ })).toBeDisabled();
+  await page.getByRole("textbox", { name: "Email address" }).fill(email);
+  await page.locator('form button[type="submit"]').click();
+  await expect(page.getByText(/check your inbox/i)).toBeVisible();
+  await expect(page.locator('form button[type="submit"]')).toBeDisabled();
   let code;
   await expect.poll(async () => {
     const response = await request.get(OOB);
@@ -150,7 +150,7 @@ test("guest cannot enter protected home or payment routes; invalid email is reje
     await expect(page).toHaveURL(ORIGIN + "/");
     await expect(page.getByRole("heading", { name: "Join SBFHERO Today" })).toBeVisible();
   }
-  await page.getByRole("button", { name: /Continue with Email/ }).click();
+  await page.locator('form button[type="submit"]').click();
   await expect(page.getByText(/Please enter a valid email address/)).toBeVisible();
 });
 
@@ -255,7 +255,7 @@ test("successful bundle payment returns to a paid dashboard and pre-order stays 
   await plan(page, "Bundle").click();
   await checkoutButton(page).click();
   await expect(page.getByRole("heading", { name: /Payment Successful/ })).toBeVisible();
-  await page.getByRole("button", { name: "Go to Dashboard Now" }).click();
+  await page.getByRole("button", { name: "Go to Dashboard" }).click();
   await expect(page.getByRole("heading", { name: /Investment Analysis/ })).toBeVisible({ timeout: 45000 });
   expect(dataRequests).toContain(single[0]);
   expect(dataRequests).not.toContain(bundle[1]);
@@ -282,4 +282,61 @@ test("unlimited entitlement opens the latest released dashboard without an upsel
   expect(dataRequests).toContain(single[0]);
   expect(dataRequests).not.toContain(bundle[1]);
   await expect(page.getByRole("heading", { name: "Unlock another dashboard" })).toHaveCount(0);
+});
+
+test("pre-order-only buyers see pending access instead of an infinite spinner", async ({ page, request }) => {
+  const { uid } = await login(page, request);
+  await grant(request, uid, [bundle[1]]);
+  await expect(page.getByRole("heading", { name: "No released dashboards yet" })).toBeVisible();
+  await expect(page.getByText("Pending: " + bundle[1])).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Investment Analysis/ })).toHaveCount(0);
+  const select = page.getByRole("combobox");
+  await expect(select.locator("option", { hasText: bundle[1] })).toHaveCount(0);
+});
+
+test("live entitlement revocation clears the paid dashboard without reloading", async ({ page, request }) => {
+  const { uid } = await login(page, request);
+  const dataRequests = [];
+  await mockSupply(page, dataRequests);
+  await grant(request, uid, [single[0]]);
+  await expect(page.getByRole("heading", { name: /Investment Analysis/ })).toBeVisible({ timeout: 45000 });
+  const revoked = await request.delete(DOCUMENTS + "/access/" + uid + "-" + single[0], {
+    headers: { Authorization: "Bearer owner" },
+  });
+  expect(revoked.ok(), await revoked.text()).toBeTruthy();
+  await expect(page.getByRole("heading", { name: "SBF Dashboard Access" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Investment Analysis/ })).toHaveCount(0);
+});
+
+test("settled empty supply data has a recovery state rather than a blank dashboard", async ({ page, request }) => {
+  const { uid } = await login(page, request);
+  await mockCallable(page, "getJsonFile", () => ({ body: { result: { data: [] } } }));
+  await grant(request, uid, [single[0]]);
+  await expect(page.getByRole("heading", { name: "No units available for this launch" })).toBeVisible({ timeout: 45000 });
+  await expect(page.getByRole("button", { name: "Refresh data" })).toBeEnabled();
+});
+
+test("landing page encourages sign-up and keeps plan pricing behind authentication", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: /Master Singapore.s SBF Market/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Join SBFHERO Today", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Email address" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Continue with Email/ })).toBeVisible();
+  await expect(page.getByText(/Historical sample from Jul 2025/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: /pricing|single launch|two-launch bundle|lifetime access/i })).toHaveCount(0);
+  for (const key of ["singleDashboardPrice", "bundleDashboardPrice", "unlimitedDashboardPrice"]) {
+    const match = configSource.match(new RegExp(key + ':\\s*"([^"]+)"'));
+    expect(match).not.toBeNull();
+    const amount = Number(match[1]);
+    for (const digits of [0, 2]) {
+      const price = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD", currencyDisplay: "narrowSymbol", minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(amount);
+      await expect(page.getByText(price, { exact: true })).toHaveCount(0);
+    }
+  }
+  await page.getByRole("link", { name: "Join SBFHERO", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Join SBFHERO Today", exact: true })).toBeInViewport();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await testInfo.attach("landing-page", { body: await page.screenshot({ fullPage: true, animations: "disabled" }), contentType: "image/png" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
