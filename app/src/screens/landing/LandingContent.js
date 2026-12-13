@@ -10,32 +10,13 @@ const sampleRows = [
   { town: "Choa Chu Kang", price: 360100, walk: 7 },
 ];
 
-export function LandingIntro() {
+export function LandingExample() {
   return (
-    <div>
-      <p className="text-sm font-semibold text-brand-700 dark:text-brand-300 mb-2">HDB Sale of Balance Flats (SBF)</p>
-      <h1 className="text-4xl sm:text-5xl lg:text-[3.25rem] font-bold tracking-tight leading-tight text-gray-900 dark:text-gray-50 max-w-xl">
-        Find your next HDB flat.
-      </h1>
-      <p className="mt-3 sm:mt-4 text-base sm:text-lg leading-relaxed text-gray-600 dark:text-gray-300 max-w-xl">
-        Compare prices, MRT distances and remaining leases. Find flats that fit your budget.
-      </p>
-      <ul className="mt-4 hidden lg:block space-y-2 text-sm text-gray-700 dark:text-gray-300">
-        {["Filter by budget, flat type and location", "Compare demand and estimated resale values", "Explore flats on an interactive map"].map(benefit => (
-          <li key={benefit} className="flex items-start gap-2"><span aria-hidden="true" className="font-semibold text-brand-700 dark:text-brand-300">✓</span>{benefit}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-export function LandingDetails() {
-  return (
-    <section aria-labelledby="example-heading" className="border-t border-gray-200 dark:border-gray-800 py-7 lg:py-9 grid gap-5 lg:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center">
+    <section aria-labelledby="example-heading" className="mx-auto max-w-5xl px-4 mt-10 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center">
       <div>
-        <h2 id="example-heading" className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">Compare before you apply.</h2>
-        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">Explore flats, schools, MRT stations and demand in one place.</p>
-        <a href="#sign-in" className="mt-4 inline-flex min-h-[44px] items-center rounded-lg bg-brand-600 hover:bg-brand-700 px-5 text-sm font-semibold text-white focus-ring">Get started</a>
+        <h2 id="example-heading" className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100">Compare before you apply.</h2>
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">Compare actual flat prices and MRT walking times in one place.</p>
+        <a href="#sign-in" className="mt-4 inline-flex min-h-[44px] items-center rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 px-5 text-sm font-semibold text-white focus-ring">Join SBFHERO</a>
       </div>
       <figure className="min-w-0 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 overflow-hidden">
         <figcaption className="px-4 pt-4 pb-3 border-b border-gray-200 dark:border-gray-700">
@@ -58,7 +39,6 @@ export function LandingDetails() {
         </table>
         <p className="border-t border-gray-200 dark:border-gray-700 px-4 py-3 text-xs text-gray-500 dark:text-gray-400">Verify prices and availability with HDB.</p>
       </figure>
-      <p className="lg:col-span-2 text-xs text-gray-500 dark:text-gray-400">Independent research tool, not affiliated with HDB.</p>
     </section>
   );
 }
