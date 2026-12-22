@@ -1,4 +1,4 @@
-name: Check supply cache fix (temporary)
+name: Check supply consumers (temporary)
 on:
   push:
     branches: ['fix/supply-cache-freshness']

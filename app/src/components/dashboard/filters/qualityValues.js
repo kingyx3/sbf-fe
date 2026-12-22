@@ -37,3 +37,11 @@ export const mrtSummary = (flat) => {
   if (minutes !== null) return `${name} (~${minutes}min walk${origin})`;
   return `${name} (walk unavailable)`;
 };
+
+
+// MOE DIST_CODE 1 and 2 are disjoint bands. A "within 2km" search
+// must match both, without rewriting the original admissions categories.
+export const schoolsWithin2km = flat => [
+  ...(Array.isArray(flat.schools_within_1km) ? flat.schools_within_1km : []),
+  ...(Array.isArray(flat.schools_within_2km) ? flat.schools_within_2km : []),
+];

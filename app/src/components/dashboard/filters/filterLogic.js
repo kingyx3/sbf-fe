@@ -1,4 +1,4 @@
-import { walkingValue, roiValue, optionalRangeMatches } from "./qualityValues";
+import { walkingValue, roiValue, optionalRangeMatches, schoolsWithin2km } from "./qualityValues";
 
 /**
  * Filter data based on current filter settings
@@ -33,7 +33,7 @@ export const filterData = (data, filters, includeLrt, defaultRanges = {}) => {
             (school) => school.SCHOOLNAME === filterSchool.name))) &&
       (!filters.schools_within_2km?.length ||
         filters.schools_within_2km.some((filterSchool) =>
-          (item.schools_within_2km || []).some(
+          schoolsWithin2km(item).some(
             (school) => school.SCHOOLNAME === filterSchool.name))) &&
       (filters.repurchased == null ||
         item.repurchased === filters.repurchased) &&

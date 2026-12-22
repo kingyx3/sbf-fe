@@ -94,7 +94,7 @@ const FlatMap = ({ data, isDarkMode }) => {
                     <FaMapMarkerAlt className="text-orange-500 w-2.5 h-2.5 flex-shrink-0" />
                     <span className="text-2xs text-gray-600 dark:text-gray-400 leading-none mr-1">Location:</span>
                     <span className="font-medium text-2xs leading-none">
-                      Block {flat.block} • {flat.unit}{flat.block_lat == null ? " (project pin)" : ""}
+                      Block {flat.block} • {flat.unit}{flat.block_lat == null ? " (project pin)" : flat.block_location_source && flat.block_location_source !== "exercise_snapshot" ? " (pin confirmed later)" : ""}
                     </span>
                   </div>
                   
@@ -138,7 +138,7 @@ const FlatMap = ({ data, isDarkMode }) => {
                             <SchoolList schools={flat.block_lat === undefined && !flat.schools_within_1km?.length ? null : flat.schools_within_1km} isDarkMode={isDarkMode} compact={true} />
                           </div>
                           <div className="flex items-start">
-                            <span className="text-2xs font-medium text-gray-700 dark:text-gray-300 leading-none mr-1">2km:</span>
+                            <span className="text-2xs font-medium text-gray-700 dark:text-gray-300 leading-none mr-1">1–2km:</span>
                             <SchoolList schools={flat.block_lat === undefined && !flat.schools_within_2km?.length ? null : flat.schools_within_2km} isDarkMode={isDarkMode} compact={true} />
                           </div>
                         </div>
