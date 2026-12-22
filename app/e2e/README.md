@@ -19,16 +19,22 @@ For Windows PowerShell, set the three environment variables using $env:NAME="val
 
 ## Coverage
 
+The frontend regression suite also tests the pure access model and purchase component using Jest/React Testing Library. The browser suite covers:
+
 - Guests cannot access the dashboard, admin page or payment callbacks; invalid email is rejected.
 - Real emulator email-link login, session persistence, non-admin redirect and logout.
 - Single, bundle and unlimited selection, initial disabled CTA, switching plans, exact callable payload.
 - Bundle survives missing pre-order and empty dashboard catalog.
 - Checkout errors, loading/duplicate-submit prevention, retry and cancellation.
 - Successful payment return, simulated entitlement grant, released dashboard loading, pre-order exclusion, filter controls, reload.
-- Unlimited access without upsell.
+- Unlimited access opens the latest released dashboard without upsell.
+- A pre-order-only entitlement shows pending access instead of an infinite loading state.
+- Live entitlement revocation clears the paid dashboard without a reload.
+- A settled empty supply dataset displays a recovery state rather than a blank dashboard.
+- The landing page encourages sign-up and keeps plan pricing behind authentication.
 - Every scenario runs on desktop and mobile Chromium.
 
-## Mandatory merge gate (one-time GitHub admin setup)
+## Required merge gate configuration (verify once and after rule changes)
 
 The workflow runs on every PR into develop and main (no path exclusions) and on merge queues. **A workflow alone cannot block merging.** After the check appears on the PR, a repository administrator must configure the branch rule:
 
