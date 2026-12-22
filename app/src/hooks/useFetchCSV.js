@@ -18,59 +18,22 @@ const CONFIG = {
 };
 
 /**
- * Fetches JSON data from IndexedDB cache or Firebase Functions
- * Implements stale-while-revalidate pattern for better UX
+ * Use a UID/entitlement/exercise-specific cache only within its TTL.
+ * React Query's subsequent refetch must reach Firebase once the cache expires;
+ * returning an expired IndexedDB value would renew its in-memory freshness
+ * forever without ever fetching a corrected supply bundle.
  */
-const fetchCSV = async ({ userId, paymentDocCount, sbfCode, allowStale = true }) => {
-  // Try to get from cache first
+export const fetchCSV = async ({ userId, paymentDocCount, sbfCode }) => {
   try {
-    const cachedData = await fetchFromCache(userId, paymentDocCount, sbfCode, allowStale);
-    if (cachedData) {
-      // If we're allowing stale data and have it, return it immediately
-      // The query will run in background to update the cache
-      if (allowStale || !isCacheStale(cachedData.timestamp)) {
-        return cachedData.data;
-      }
+    const cached = await getCSVFromIndexedDB(userId, paymentDocCount, CONFIG.CACHE_TTL, sbfCode);
+    if (cached && Array.isArray(cached.data) && Number.isFinite(cached.timestamp) &&
+        Date.now() - cached.timestamp < CONFIG.CACHE_TTL) {
+      return cached.data;
     }
   } catch (err) {
     logWarning("Failed to fetch from IndexedDB cache. Will refetch.", err);
   }
-
-  // Fetch from Firebase if cache miss or error
   return fetchFromFirebase(userId, paymentDocCount, sbfCode);
-};
-
-/**
- * Check if cached data is stale but still usable
- */
-const isCacheStale = (timestamp) => {
-  const now = Date.now();
-  const age = now - timestamp;
-  return age > CONFIG.CACHE_TTL;
-};
-
-/**
- * Attempts to fetch JSON data from IndexedDB cache
- * Now supports returning stale data for better UX
- */
-const fetchFromCache = async (userId, paymentDocCount, sbfCode, allowStale = true) => {
-  const cached = await getCSVFromIndexedDB(userId, paymentDocCount, allowStale ? Infinity : CONFIG.CACHE_TTL, sbfCode);
-  if (cached) {
-    logDebug("✅ Loaded JSON from IndexedDB cache.");
-    // Handle both old format (just data) and new format (with timestamp)
-    if (cached.data && cached.timestamp) {
-      return cached;
-    } else {
-      // Fallback for old cache format
-      return {
-        data: cached,
-        timestamp: Date.now()
-      };
-    }
-  }
-  
-  logDebug("🔄 No valid cache or cache expired.");
-  return null;
 };
 
 /**
@@ -99,7 +62,6 @@ const fetchFromFirebase = async (userId, paymentDocCount, sbfCode) => {
         hasResponse: !!response,
         hasData: !!response?.data,
         rawDataType: typeof rawData,
-        rawDataValue: rawData,
         isArray: Array.isArray(rawData)
       };
       console.error('[useFetchCSV] Invalid data structure received:', errorDetails);
@@ -111,7 +73,11 @@ const fetchFromFirebase = async (userId, paymentDocCount, sbfCode) => {
     }
 
     // Save to cache keyed by sbfCode
-    await saveCSVToIndexedDB(userId, rawData, paymentDocCount, sbfCode);
+    try {
+      await saveCSVToIndexedDB(userId, rawData, paymentDocCount, sbfCode);
+    } catch (err) {
+      logWarning("Could not save supply cache; returning fresh data.", err);
+    }
 
     const fetchTime = Math.round(performance.now() - startTime);
     logDebug(`✅ Fetched from Firebase in ${fetchTime} ms`);
@@ -141,7 +107,6 @@ const fetchFromFirebase = async (userId, paymentDocCount, sbfCode) => {
       message: error.message,
       code: error.code,
       details: error.details || 'no details',
-      userId,
       paymentDocCount,
       sbfCode
     });
@@ -155,7 +120,7 @@ const fetchFromFirebase = async (userId, paymentDocCount, sbfCode) => {
 const useFetchCSV = ({ enabled = true, userId, paymentDocCount, sbfCode }) => {
   const shouldFetch = !envVars.testMode && enabled;
 
-  logDebug(`Init | enabled: ${enabled}, userId: ${userId}, docCount: ${paymentDocCount}, sbfCode: ${sbfCode}`);
+  logDebug(`Init | enabled: ${enabled}, docCount: ${paymentDocCount}, sbfCode: ${sbfCode}`);
 
   // Handle test mode
   if (envVars.testMode) {
@@ -175,6 +140,7 @@ const useFetchCSV = ({ enabled = true, userId, paymentDocCount, sbfCode }) => {
     staleTime: CONFIG.STALE_TIME,
     refetchOnWindowFocus: true, // DO refetch when user returns to tab (changed from false)
     refetchOnMount: true, // DO refetch on component mount to check for fresh data
+    refetchInterval: CONFIG.CACHE_TTL, // Recheck while the dashboard remains open
     refetchOnReconnect: true, // DO refetch when network reconnects
     retry: (failureCount, error) => {
       // Retry logic with exponential backoff

@@ -32,7 +32,7 @@ export const saveCSVToIndexedDB = async (userId, data, paymentDocCount, sbfCode)
 export const getCSVFromIndexedDB = async (userId, paymentDocCount, TTL, sbfCode) => {
   const cached = await db.csvCache.get([userId, sbfCode]);
   if (!cached) {
-    console.log(`[IndexedDB] ❌ No cache found for userId: ${userId}, sbfCode: ${sbfCode}`);
+    console.log(`[IndexedDB] ❌ No cache found for sbfCode: ${sbfCode}`);
     return null;
   }
 
@@ -49,15 +49,16 @@ export const getCSVFromIndexedDB = async (userId, paymentDocCount, TTL, sbfCode)
     return null;
   }
 
-  if (TTL !== Infinity && now - timestamp >= TTL) {
-    if (envVars.REACT_APP_DEBUG) console.log(`[IndexedDB] ⏰ Cache expired for userId: ${userId}, sbfCode: ${sbfCode}`);
+  if (!Number.isFinite(timestamp) || timestamp > now || now - timestamp >= TTL) {
+    if (envVars.REACT_APP_DEBUG) console.log(`[IndexedDB] ⏰ Cache expired for sbfCode: ${sbfCode}`);
     return null;
   }
 
   if (envVars.REACT_APP_DEBUG) {
     const ageInMinutes = Math.round((now - timestamp) / (1000 * 60));
-    console.log(`[IndexedDB] ✅ Valid cache hit for userId: ${userId}, sbfCode: ${sbfCode} (age: ${ageInMinutes} minutes)`);
+    console.log(`[IndexedDB] ✅ Valid cache hit for sbfCode: ${sbfCode} (age: ${ageInMinutes} minutes)`);
   }
   
   return { data, timestamp };
 };
+

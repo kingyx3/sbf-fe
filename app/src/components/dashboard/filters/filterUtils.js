@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { walkingValue, roiValue, numericRange } from "./qualityValues";
+import { walkingValue, roiValue, numericRange, schoolsWithin2km } from "./qualityValues";
 
 /**
  * Calculate min/max ranges for numeric fields based on data
@@ -120,7 +120,7 @@ export const extractFilterOptions = (data, sbfCodeData = null) => {
     });
 
     // 2km schools
-    (item.schools_within_2km || []).forEach((school) => {
+    schoolsWithin2km(item).forEach((school) => {
       if (school?.SCHOOLNAME) {
         schoolsWithin2kmSet.add(school.SCHOOLNAME);
       }
