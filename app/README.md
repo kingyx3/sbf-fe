@@ -1,70 +1,91 @@
-# Getting Started with Create React App
+# SBFHERO web application
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+The SBFHERO web app provides a sign-in and purchase experience, an exercise-specific HDB Sale of Balance Flats dashboard and administrative screens. Supply and demand data, authentication, payment and entitlements are provided by Firebase services and the [companion backend/data repository](https://github.com/kingyx3/sbf).
 
-## Available Scripts
+## Technology and local development
 
-In the project directory, you can run:
+React 19, JavaScript, Create React App (react-scripts), React Router, Tailwind CSS, TanStack Query/Table, Firebase SDK, Dexie IndexedDB, Leaflet and chart libraries. See [package.json](package.json) for current versions.
 
-### `npm start`
+Use Node.js **22** to match CI:
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+```bash
+cd app
+npm ci
+npm start
+```
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+Open http://localhost:3000. The default non-production configuration uses DEV Firebase. Do not use real customer data, payments or credentials for development tests.
 
-### `npm test`
+| Script | Purpose |
+| --- | --- |
+| `npm start` | Local development server |
+| `npm test` | Jest/React Testing Library watch mode |
+| `npm test -- --watchAll=false --runInBand` | Run regression suite once |
+| `npm run lint` | ESLint on src |
+| `npm run build` | Build static application into build/ |
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+On a code change, run the relevant tests and build, then check mobile/desktop and light/dark modes. The E2E suite below is the preferred isolated test for core flows.
 
-### `npm run build`
+## Application layout
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+| Path (under src/) | Responsibility |
+| --- | --- |
+| [App.js](src/App.js) | Route table, shared app layout, auth and lazy screens |
+| [screens/LoginScreen.js](src/screens/LoginScreen.js), [screens/landing/](src/screens/landing/) | Public landing, email-link sign-in and Google OAuth |
+| [screens/HomeScreen/](src/screens/HomeScreen/) | Access model, purchase options, checkout guard, pending/released dashboards and upsell |
+| [components/dashboard/](src/components/dashboard/) | Filters, table, map, demand/supply, valuation/ROI, lease and completion views |
+| [hooks/](src/hooks/) | Auth, access snapshot, catalog, supply, demand and network state |
+| [config/](src/config/) | Environment selection, Firebase SDK/App Check, query configuration and test fixture |
+| [utils/](src/utils/) | IndexedDB, data normalization, auth/login and admin utilities |
+| [screens/AdminDashboard.js](src/screens/AdminDashboard.js), [components/admin_dashboard/](src/components/admin_dashboard/) | Admin users, events, payments and analytics |
+| [components/ui.js](src/components/ui.js), [index.css](src/index.css), [tailwind.config.js](tailwind.config.js) | Shared design primitives, theme, styling and reusable UI |
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+Routes: `/` login/landing, `/home` authenticated home/purchase/dashboard, `/business` admin-only, `/payment-success` and `/payment-failure` authenticated payment callbacks. Public policy/contact routes are `/privacy-policy`, `/terms-of-service` and `/contact`.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+## Data, checkout and entitlement contracts
 
-### `npm run eject`
+- Firebase Auth supports email-link and Google OAuth login. Admin authorization uses custom claims. Client route guards are not a substitute for server/rule enforcement.
+- `useListSBFCodes` reads the exercise catalog from Firestore `system/config.sbfCodes` (name and preOrder metadata, cached locally). Catalog metadata does not grant access.
+- `useDashboardAccess` observes the signed-in user's access records. [accessModel.js](src/screens/HomeScreen/accessModel.js) derives released, pending, unlimited and available codes. Pre-orders must not expose unreleased supply; Unlimited covers released dashboards. Exercise code changes or entitlement revocation must clear stale dashboard/purchase selections.
+- The checkout callable takes `{email, productCodes}` and returns `{url}` for Stripe. The verified paid backend webhook grants access; a success redirect alone does not. Plan configuration lives in [envConfig.js](src/config/envConfig.js); coordinate product codes and prices with the backend before release. A bundle must retain all configured codes even if a future exercise is missing from the cached catalog.
+- `useFetchCSV` is a legacy name: it calls Firebase `getJsonFile({sbfCode})` and consumes `{data: rows}`. Its query key includes the user, current access-record count and selected exercise. Dexie caches by user + exercise; never expose another account's data.
+- `useGetDemand` queries the latest `demand` document for the selected exercise code. Missing demand should not hide the available supply dashboard.
+- Preserve the supply schema's snake_case field names, explicit nulls, physical units and SBF codes (e.g. Feb2026). Resale value and ROI are modeled estimates, not promises. Check dashboard filters/table/map/charts when changing the contract.
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+## Isolated core user journey tests
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+See [e2e/README.md](e2e/README.md) for full coverage and CI branch protection guidance. Run with Node 22 and Java 21, from the repository root:
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+```bash
+cd app
+npm ci
+npm test -- --watchAll=false --runInBand
+npm install --prefix e2e
+(cd e2e && npx playwright install chromium)
+REACT_APP_NODE_ENV=development REACT_APP_TEST_MODE=false REACT_APP_E2E_EMULATORS=true npm run build
+(cd e2e && npm run test:local)
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+The emulator build uses real app routes and disposable local Auth, Firestore and Realtime Database. The Stripe and supply-data callable HTTP boundaries are mocked. Tests run in desktop and mobile Chromium and cover account access, purchase plans, retry, entitlement changes, dashboard filters and empty/recovery states. They are not live Stripe, actual webhook, production rules or App Check tests.
 
-## Learn More
+The test fixture flag `REACT_APP_TEST_MODE=true` bypasses ordinary authentication and access with demo data; do not use it to verify the normal core flow. Never deploy an E2E emulator build.
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+## Environments and CI/CD
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+| Configuration | Firebase project | Host |
+| --- | --- | --- |
+| DEV (default) | sbfhero-dev | https://sbfhero-dev.web.app |
+| PROD (`REACT_APP_NODE_ENV=production`) | sbfhero-92c25 | https://sbfhero.com |
+| Isolated E2E | demo-sbfhero-e2e | localhost only |
 
-### Code Splitting
+The custom `REACT_APP_NODE_ENV` variable selects the environment; it is not the same as the value that react-scripts uses for NODE_ENV. Keep credentials and customer information out of code, docs and logs.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+- [Core user journey](../.github/workflows/core_user_journey.yml) runs unit tests plus local-emulator browser tests on PRs to develop/main and merge groups. The required check is named **Core user journey (required)**; the repository's branch rules must actually require it.
+- [Hosting deployment](../.github/workflows/deploy_firebase_hosting.yml) builds/deploys main to PROD and matched non-main events (including relevant PRs to develop) to shared DEV Hosting. A documentation-only change under app/ may also trigger it due to the paths filter. Do not deploy or promote branches unintentionally.
+- Firebase Hosting serves build/ and rewrites SPA routes to index.html. See [firebase.json](firebase.json).
 
-### Analyzing the Bundle Size
+## Contributing
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+Start from develop and create a focused PR. Use existing shared UI primitives and dark/responsive styles. Test protected routes, pending states, cache isolation, error/empty cases, and any changed cross-repo contracts. Report tests actually run and investigate failures before merging.
 
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+For UI issues use [sbf-fe issues](https://github.com/kingyx3/sbf-fe/issues).
