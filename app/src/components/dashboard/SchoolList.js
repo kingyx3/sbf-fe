@@ -1,13 +1,17 @@
 import React from 'react';
 
 const SchoolList = ({ schools, isDarkMode, compact = false }) => {
-  if (!schools || schools.length === 0) {
-    return <span className="text-gray-500 text-2xs italic leading-none">N/A</span>;
+  if (!Array.isArray(schools)) {
+    return <span className="text-gray-500 text-2xs italic leading-none">Unavailable</span>;
   }
+  if (schools.length === 0) {
+    return <span className="text-gray-500 text-2xs italic leading-none">None recorded</span>;
+  }
+  const walkLabel = school => Number.isFinite(school.WALK_TIME) ? `${Math.round(school.WALK_TIME)}min` : "walk unavailable";
 
   const sortedSchools = schools
     .slice()
-    .sort((a, b) => (a.WALK_TIME || 0) - (b.WALK_TIME || 0));
+    .sort((a, b) => (a.WALK_TIME ?? Infinity) - (b.WALK_TIME ?? Infinity));
 
   if (compact) {
     // Ultra-compact inline display for space-constrained usage
@@ -24,7 +28,7 @@ const SchoolList = ({ schools, isDarkMode, compact = false }) => {
               {school.SCHOOLNAME.replace(' SCHOOL', '').replace(' PRIMARY', '').trim()}
             </span>
             <span className={`text-2xs ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`}>
-              ({Math.round(school.WALK_TIME || 0)}min)
+              ({walkLabel(school)})
             </span>
           </span>
         ))}
@@ -51,7 +55,7 @@ const SchoolList = ({ schools, isDarkMode, compact = false }) => {
             <span className={`ml-1 text-2xs ${
               isDarkMode ? 'text-blue-400' : 'text-blue-600'
             }`}>
-              ~{Math.round(school.WALK_TIME || 0)}min
+              {walkLabel(school)}
             </span>
           </div>
         ))}
@@ -78,7 +82,7 @@ const SchoolList = ({ schools, isDarkMode, compact = false }) => {
           <span className={`ml-1 text-2xs ${
             isDarkMode ? 'text-blue-400' : 'text-blue-600'
           }`}>
-            ~{Math.round(school.WALK_TIME || 0)}min
+            {walkLabel(school)}
           </span>
         </div>
       ))}
@@ -87,3 +91,4 @@ const SchoolList = ({ schools, isDarkMode, compact = false }) => {
 };
 
 export default SchoolList;
+

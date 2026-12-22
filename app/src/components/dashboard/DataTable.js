@@ -8,7 +8,9 @@ import {
 } from "@tanstack/react-table";
 import { ChevronUpIcon, ChevronDownIcon, ArrowDownTrayIcon, ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/solid";
 
-const QuotaCell = ({ value }) => (
+const QuotaCell = ({ value }) => value == null ? (
+  <span aria-label="Quota unavailable">—</span>
+) : (
   <span className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-xs font-bold ${
     value > 0
       ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400"
@@ -53,12 +55,12 @@ const DataTable = ({ data, isDarkMode, includeLrt }) => {
       { header: "Max Lease (yrs)", accessorKey: "max_lease", enableSorting: true },
       ...(includeLrt ? [
         { header: "Nearest MRT/LRT", accessorKey: "nearest_mrt_lrt", enableSorting: true },
-        { header: "Walking Dist (m)", accessorKey: "mrt_lrt_walking_distance_in_m", enableSorting: true },
-        { header: "Walking Time (min)", accessorKey: "mrt_lrt_walking_time_in_mins", enableSorting: true },
+        { header: "Walking Dist (m)", accessorKey: "mrt_lrt_walking_distance_in_m", enableSorting: true, cell: info => info.getValue() ?? "—" },
+        { header: "Walking Time (min)", accessorKey: "mrt_lrt_walking_time_in_mins", enableSorting: true, cell: info => info.getValue() ?? "—" },
       ] : [
         { header: "Nearest MRT", accessorKey: "nearest_mrt", enableSorting: true },
-        { header: "Walking Dist (m)", accessorKey: "walking_distance_in_m", enableSorting: true },
-        { header: "Walking Time (min)", accessorKey: "walking_time_in_mins", enableSorting: true },
+        { header: "Walking Dist (m)", accessorKey: "walking_distance_in_m", enableSorting: true, cell: info => info.getValue() ?? "—" },
+        { header: "Walking Time (min)", accessorKey: "walking_time_in_mins", enableSorting: true, cell: info => info.getValue() ?? "—" },
       ]),
       { header: "Chinese Quota", accessorKey: "chinese_quota", enableSorting: true, cell: ({ getValue }) => <QuotaCell value={getValue()} /> },
       { header: "Malay Quota", accessorKey: "malay_quota", enableSorting: true, cell: ({ getValue }) => <QuotaCell value={getValue()} /> },
@@ -243,3 +245,4 @@ const exportToCSV = (rows, columns, filename = "sbf-units.csv") => {
 };
 
 export default DataTable;
+
