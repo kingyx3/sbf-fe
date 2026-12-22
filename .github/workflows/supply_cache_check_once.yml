@@ -29,8 +29,9 @@ jobs:
         env:
           CI: false
       - run: npm install --prefix e2e
+        working-directory: app
       - run: npx playwright install --with-deps chromium
-        working-directory: e2e
+        working-directory: app/e2e
       - run: npm run build
         working-directory: app
         env:
@@ -39,4 +40,4 @@ jobs:
           REACT_APP_TEST_MODE: 'false'
           REACT_APP_E2E_EMULATORS: 'true'
       - run: npm run test:local
-        working-directory: e2e
+        working-directory: app/e2e
