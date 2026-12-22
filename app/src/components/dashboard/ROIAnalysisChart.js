@@ -19,7 +19,7 @@ const ROIAnalysisChart = ({ data, isDarkMode }) => {
     if (!data || data.length === 0) return [];
 
     return data
-      .filter((flat) => flat.approximate_resale_value && flat.price)
+      .filter((flat) => Number.isFinite(flat.approximate_resale_value) && flat.approximate_resale_value > 0 && Number.isFinite(flat.price) && flat.price > 0)
       .map((flat) => {
         const roiPercentage = ((flat.approximate_resale_value - flat.price) / flat.price) * 100;
         const potentialProfit = flat.approximate_resale_value - flat.price;
@@ -39,19 +39,6 @@ const ROIAnalysisChart = ({ data, isDarkMode }) => {
   }, [data]);
 
   const hasData = roiData.length > 0;
-
-  if (!hasData) {
-    return (
-      <div className="mb-6">
-        <h3 className={`text-lg font-semibold ${isDarkMode ? "text-white" : "text-black"}`}>
-          ROI Analysis - Potential Returns
-        </h3>
-        <p className={`text-sm ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}>
-          No resale value data available for ROI analysis
-        </p>
-      </div>
-    );
-  }
 
   const getPointColor = (roiPercentage) => {
     if (roiPercentage >= 50) return isDarkMode ? "rgba(34, 197, 94, 0.8)" : "rgba(22, 163, 74, 0.8)";
@@ -209,6 +196,19 @@ const ROIAnalysisChart = ({ data, isDarkMode }) => {
     if (!railRef.current) return;
     railRef.current.scrollBy({ left: dir * 320, behavior: "smooth" });
   }, []);
+
+  if (!hasData) {
+    return (
+      <div className="mb-6">
+        <h3 className={`text-lg font-semibold ${isDarkMode ? "text-white" : "text-black"}`}>
+          ROI Analysis - Potential Returns
+        </h3>
+        <p className={`text-sm ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}>
+          No resale value data available for ROI analysis
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mb-10">

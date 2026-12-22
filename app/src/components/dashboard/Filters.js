@@ -292,9 +292,9 @@ const Filters = forwardRef(({
 
   // Filtering logic using utility function
   const handleFilter = useCallback(() => {
-    const filteredData = filterData(data, filters, includeLrt);
+    const filteredData = filterData(data, filters, includeLrt, defaultRangeFilters);
     onFilter(filteredData);
-  }, [data, filters, includeLrt, onFilter]);
+  }, [data, filters, includeLrt, defaultRangeFilters, onFilter]);
 
   // Run filtering whenever filters, data, or includeLrt change
   useEffect(() => {

@@ -19,7 +19,7 @@ const LocationValueChart = ({ data, isDarkMode }) => {
         if (!data || data.length === 0) return [];
         
         return data
-            .filter(flat => flat.walking_time_in_mins !== undefined && flat.price && flat.nearest_mrt)
+            .filter(flat => Number.isFinite(flat.walking_time_in_mins) && flat.price && flat.nearest_mrt)
             .map(flat => {
                 return {
                     x: flat.walking_time_in_mins,
