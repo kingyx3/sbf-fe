@@ -1,0 +1,67 @@
+name: Supply quality consumer validation (temporary)
+
+on:
+  push:
+    branches: ['fix/supply-quality-consumers']
+    paths: ['.github/workflows/validate_supply_quality_once.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  required-e2e:
+    name: Core user journey (required)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install app dependencies
+        run: npm ci
+      - name: Run frontend regression suite
+        run: npm test -- --watchAll=false --runInBand
+        env:
+          CI: 'true'
+      - name: Install browser and emulator test tooling
+        run: npm install --prefix e2e --no-audit --no-fund
+      - name: Install Chromium
+        working-directory: app/e2e
+        run: npx playwright install --with-deps chromium
+      - name: Build app for isolated Firebase emulators
+        run: npm run build
+        env:
+          CI: 'false'
+          REACT_APP_NODE_ENV: development
+          REACT_APP_TEST_MODE: 'false'
+          REACT_APP_E2E_EMULATORS: 'true'
+      - name: Run desktop and mobile user journeys
+        working-directory: app/e2e
+        run: npm run test:local
+        env:
+          CI: 'true'
+      - name: Upload browser report and failure traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-user-journey-report
+          path: |
+            app/e2e/playwright-report/
+            app/e2e/test-results/
+            app/e2e/*-debug.log
+          if-no-files-found: ignore
+          retention-days: 7
