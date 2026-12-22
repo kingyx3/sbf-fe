@@ -26,3 +26,14 @@ export const numericRange = (values, fallback) => {
   const known = values.filter(Number.isFinite);
   return known.length ? [Math.min(...known), Math.max(...known)] : fallback;
 };
+
+
+// A station can be known even when its historical walking route is not.
+export const mrtSummary = (flat) => {
+  if (!flat.nearest_mrt) return "Station unavailable";
+  const name = flat.nearest_mrt.replace(" MRT STATION", "").replace(" LRT STATION", "").trim();
+  const minutes = walkingValue(flat, false, "walking_time_in_mins");
+  const origin = flat.accessibility_origin === "project" ? ", project estimate" : "";
+  if (minutes !== null) return `${name} (~${minutes}min walk${origin})`;
+  return `${name} (walk unavailable)`;
+};

@@ -6,6 +6,7 @@ import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import SchoolList from "./SchoolList";
+import { mrtSummary } from "./filters/qualityValues";
 import { FaHome, FaMapMarkerAlt, FaTrain, FaSchool, FaDollarSign } from 'react-icons/fa';
 
 const FlatMap = ({ data, isDarkMode }) => {
@@ -123,12 +124,7 @@ const FlatMap = ({ data, isDarkMode }) => {
                         {flat.nearest_mrt?.includes("LRT STATION") ? "LRT:" : "MRT:"}
                       </span>
                       <span className="font-medium text-2xs leading-none truncate">
-                        {flat.nearest_mrt && Number.isFinite(flat.walking_time_in_mins)
-                          ? `${flat.nearest_mrt
-                              .replace(" MRT STATION", "")
-                              .replace(" LRT STATION", "")
-                              .trim()} (~${flat.walking_time_in_mins}min walk${flat.accessibility_origin === "project" ? ", project estimate" : ""})`
-                          : "N/A"}
+                        {mrtSummary(flat)}
                       </span>
                     </div>
                     

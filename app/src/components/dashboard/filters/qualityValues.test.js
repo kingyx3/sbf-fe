@@ -1,5 +1,5 @@
 import { filterData } from './filterLogic';
-import { numericRange, roiValue, walkingValue } from './qualityValues';
+import { numericRange, roiValue, walkingValue, mrtSummary } from './qualityValues';
 
 const missing = { price: 100, approximate_resale_value: null, walking_time_in_mins: null, walking_distance_in_m: null };
 const known = { price: 100, approximate_resale_value: 150, walking_time_in_mins: 0, walking_distance_in_m: 33 };
@@ -17,4 +17,13 @@ test('explicit unknown closest LRT does not silently fall back; legacy undefined
   expect(walkingValue(known, true, 'walking_time_in_mins')).toBe(0);
   expect(roiValue(missing)).toBeNull();
   expect(numericRange([null, 0, 5], [0, 60])).toEqual([0, 5]);
+});
+
+
+test('known station label survives an unavailable walking route', () => {
+  expect(mrtSummary({nearest_mrt: 'KHATIB MRT STATION', walking_time_in_mins: null}))
+    .toBe('KHATIB (walk unavailable)');
+  expect(mrtSummary({nearest_mrt: 'KHATIB MRT STATION', walking_time_in_mins: 0, accessibility_origin: 'project'}))
+    .toBe('KHATIB (~0min walk, project estimate)');
+  expect(mrtSummary({})).toBe('Station unavailable');
 });
