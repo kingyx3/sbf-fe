@@ -1,126 +1,58 @@
 import { useState, useEffect } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../config/firebaseConfig";
 import { envVars } from "../config/envConfig";
+import { deriveSalesOffers } from "./salesModel";
 
-const CONFIG = {
-  LOCAL_STORAGE_KEY: "cachedSbfCodes",
-  CACHE_TTL_MS: 2 * 24 * 60 * 60 * 1000,
-  SYSTEM_DOC_PATH: "system",
-  SYSTEM_DOC_ID: "config",
+const legacyPrices = {
+  single: Math.round(Number(envVars.singleDashboardPrice) * 100),
+  bundle: Math.round(Number(envVars.bundleDashboardPrice) * 100),
+  unlimited: Math.round(Number(envVars.unlimitedDashboardPrice) * 100),
 };
 
 const useListSbfCodes = () => {
   const [state, setState] = useState({
-    dashboards: [],
-    isLoading: !envVars.testMode,
-    error: null,
+    dashboards: [], offers: null, isLoading: !envVars.testMode, error: null,
   });
 
   useEffect(() => {
     if (envVars.testMode) {
+      const dashboards = [
+        { name: "Feb2025", preOrder: false },
+        { name: "Jul2025", preOrder: true },
+      ];
       setState({
-        dashboards: [
-          { name: "Feb2025", preOrder: false },
-          { name: "Jul2025", preOrder: true },
-        ],
-        isLoading: false,
-        error: null,
+        dashboards, offers: deriveSalesOffers(dashboards, null, legacyPrices),
+        isLoading: false, error: null,
       });
       return;
     }
 
-    const fetchSbfCodes = async () => {
-      setState(prev => ({ ...prev, isLoading: true }));
-      const startTime = performance.now();
-
-      try {
-        const cachedData = checkCache();
-        if (cachedData) {
-          setState({
-            dashboards: cachedData,
-            isLoading: false,
-            error: null,
-          });
+    // Never use the old 48-hour browser cache to sell a product. A server
+    // snapshot of the same document carries both release state and offers.
+    return onSnapshot(doc(db, "system", "config"), { includeMetadataChanges: true },
+      snapshot => {
+        if (snapshot.metadata.fromCache) {
+          setState(previous => ({
+            ...previous, offers: null, isLoading: false,
+            error: "Waiting for a current catalogue. Check your connection.",
+          }));
           return;
         }
-
-        const data = await fetchFromFirestore();
-        updateCache(data);
-
-        setState({
-          dashboards: data,
-          isLoading: false,
-          error: null,
-        });
-
-        // Log loaded sbfcodes
-        if (envVars.REACT_APP_DEBUG || process.env.NODE_ENV === 'development') {
-          const MAX_DISPLAY = 20;
-          const sbfCodeNames = data.slice(0, MAX_DISPLAY).map(d => d.name).join(', ');
-          const displayText = data.length > MAX_DISPLAY 
-            ? `${sbfCodeNames}, ... and ${data.length - MAX_DISPLAY} more`
-            : sbfCodeNames;
-          console.log(`[SbfCodes] Loaded ${data.length} sbfcodes: ${displayText}`);
-        }
-      } catch (err) {
-        console.error("[useListSbfCodes] Firestore fetch error:", err);
-        setState({
-          dashboards: [],
-          isLoading: false,
-          error: err.message,
-        });
-      }
-
-      logPerformance(startTime);
-    };
-
-    fetchSbfCodes();
+        const config = snapshot.exists() ? snapshot.data() : {};
+        const dashboards = Array.isArray(config.sbfCodes)
+          ? config.sbfCodes.filter(item => item?.name !== "Unlimited") : [];
+        const offers = deriveSalesOffers(dashboards, config.salesOffers, legacyPrices);
+        setState({ dashboards, offers, isLoading: false,
+          error: offers ? null : "Current sales offers are unavailable." });
+      },
+      () => setState(previous => ({
+        ...previous, offers: null, isLoading: false,
+        error: "Unable to load the current catalogue.",
+      }))
+    );
   }, []);
 
-  const checkCache = () => {
-    const cached = localStorage.getItem(CONFIG.LOCAL_STORAGE_KEY);
-    if (!cached) return null;
-
-    const { data, timestamp } = JSON.parse(cached);
-    if (Date.now() - timestamp < CONFIG.CACHE_TTL_MS) {
-      return data;
-    }
-    return null;
-  };
-
-  const fetchFromFirestore = async () => {
-    const systemDocRef = doc(db, CONFIG.SYSTEM_DOC_PATH, CONFIG.SYSTEM_DOC_ID);
-    const docSnap = await getDoc(systemDocRef);
-
-    if (!docSnap.exists()) {
-      throw new Error("System config document not found.");
-    }
-
-    const sbfCodes = docSnap.data().sbfCodes || [];
-
-    return sbfCodes
-  };
-
-  const updateCache = (data) => {
-    localStorage.setItem(
-      CONFIG.LOCAL_STORAGE_KEY,
-      JSON.stringify({ data, timestamp: Date.now() })
-    );
-  };
-
-  const logPerformance = (startTime) => {
-    if (envVars.REACT_APP_DEBUG) {
-      const elapsedTime = Math.round(performance.now() - startTime);
-      console.log(`[SbfCodes] fetch took ${elapsedTime} ms`);
-    }
-  };
-
-  return {
-    dashboards: state.dashboards,
-    isLoading: state.isLoading,
-    error: state.error,
-  };
+  return state;
 };
-
 export default useListSbfCodes;

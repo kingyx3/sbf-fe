@@ -6,20 +6,25 @@ import RiskReversal from "./RiskReversal";
 
 const PurchaseDashboardBlock = ({
   availableDashboards,
+  offers,
   selectedPurchase,
   setSelectedPurchase,
   handleCheckout,
   paymentLoading,
 }) => {
-  // Get options from environment variables
-  const singleOption = envVars.singleDashboardOption; // e.g. ["Feb2025"]
-  const bundleOption = envVars.bundleDashboardOption; // e.g. ["Feb2025", "Jul2025"]
-  const unlimitedOption = envVars.unlimitedDashboardOption; // e.g. ["Unlimited"]
-
-  // Prices from env vars (converted to numbers)
-  const bundlePrice = Number(envVars.bundleDashboardPrice);
-  const singlePrice = Number(envVars.singleDashboardPrice);
-  const unlimitedPrice = Number(envVars.unlimitedDashboardPrice);
+  if (!offers) return (
+    <div className="max-w-lg mx-auto my-12 p-6 text-center" role="status">
+      <h2 className="text-xl font-semibold">SBF Dashboard Access</h2>
+      <p className="mt-2">Current offers are unavailable. Check your connection and try again.</p>
+      <button type="button" className="mt-4 underline" onClick={() => window.location.reload()}>Refresh availability</button>
+    </div>
+  );
+  const singleOption = [offers.current];
+  const bundleOption = offers.next ? [offers.current, offers.next] : [];
+  const unlimitedOption = ["Unlimited"];
+  const bundlePrice = offers.prices.bundle / 100;
+  const singlePrice = offers.prices.single / 100;
+  const unlimitedPrice = offers.prices.unlimited / 100;
   const originalPrice = Number(envVars.originalPrice);
 
   // Calculate savings values
@@ -33,12 +38,11 @@ const PurchaseDashboardBlock = ({
     if (names.length === 1 && names[0] === "Unlimited") {
       return [{ name: "Unlimited", preOrder: false }];
     }
-    // The configured offer determines what is purchased. The dashboard catalog
-    // may be stale or may not yet include an advertised future exercise.
-    // Never silently downgrade a bundle to a single-dashboard purchase.
-    return names.map((name) =>
-      availableDashboards.find((dashboard) => dashboard.name === name) || { name }
+    // The catalog and approved offer are from the same server snapshot.
+    const resolved = names.map((name) =>
+      availableDashboards.find((dashboard) => dashboard.name === name)
     );
+    return resolved.every(Boolean) ? resolved : [];
   };
 
   // Lookup dashboard details
@@ -55,7 +59,7 @@ const PurchaseDashboardBlock = ({
 
   // Determine selected option
   const isBundleSelected =
-    selectedPurchase.length === bundleOption.length &&
+    bundleOption.length === 2 && selectedPurchase.length === bundleOption.length &&
     selectedPurchase.every(val => bundleOption.includes(val.name));
   const isUnlimitedSelected =
     selectedPurchase.length === 1 &&
@@ -114,7 +118,7 @@ const PurchaseDashboardBlock = ({
             onClick={() => setSelectedPurchase(resolveDashboards(singleOption))}
           />
 
-          <PurchaseOptionCard
+          {bundleOption.length === 2 && <PurchaseOptionCard
             title="Bundle"
             description={bundleDescription}
             price={bundlePrice}
@@ -123,7 +127,7 @@ const PurchaseDashboardBlock = ({
             isSelected={isBundleSelected}
             onClick={() => setSelectedPurchase(resolveDashboards(bundleOption))}
             badge="SAVE MORE"
-          />
+          />}
 
           <PurchaseOptionCard
             title="Unlimited"
@@ -168,3 +172,4 @@ const PurchaseDashboardBlock = ({
 };
 
 export default PurchaseDashboardBlock;
+
