@@ -39,9 +39,10 @@ const PurchaseDashboardBlock = ({
       return [{ name: "Unlimited", preOrder: false }];
     }
     // The catalog and approved offer are from the same server snapshot.
-    return names.map((name) =>
+    const resolved = names.map((name) =>
       availableDashboards.find((dashboard) => dashboard.name === name)
-    ).filter(Boolean);
+    );
+    return resolved.every(Boolean) ? resolved : [];
   };
 
   // Lookup dashboard details
