@@ -18,9 +18,6 @@ export const envVars = process.env.REACT_APP_NODE_ENV === "production"
         REACT_APP_SUPPORT_EMAIL: "support@sbfhero.com",
         REACT_APP_ADMIN_EMAIL: process.env.REACT_APP_ADMIN_EMAIL,
         originalPrice: "30.00",
-        singleDashboardOption: ["Feb2026"],
-        bundleDashboardOption: ["Feb2026", "Feb2027"],
-        unlimitedDashboardOption: ["Unlimited"],
         singleDashboardPrice: "20.00",
         bundleDashboardPrice: "24.90",
         unlimitedDashboardPrice: "49.90"
@@ -43,9 +40,6 @@ export const envVars = process.env.REACT_APP_NODE_ENV === "production"
         REACT_APP_SUPPORT_EMAIL: "support@sbfhero.com",
         REACT_APP_ADMIN_EMAIL: process.env.REACT_APP_ADMIN_EMAIL,
         originalPrice: "30.00",
-        singleDashboardOption: ["Feb2026"],
-        bundleDashboardOption: ["Feb2026", "Feb2027"],
-        unlimitedDashboardOption: ["Unlimited"],
         singleDashboardPrice: "20.00",
         bundleDashboardPrice: "24.90",
         unlimitedDashboardPrice: "49.90"

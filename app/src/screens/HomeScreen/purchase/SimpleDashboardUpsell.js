@@ -1,6 +1,5 @@
 // purchase/SimpleDashboardUpsell.js
 import React, { useEffect } from "react";
-import { envVars } from "../../../config/envConfig";
 import { truncate } from "../../../components/helpers";
 
 const SimpleDashboardUpsell = ({
@@ -9,8 +8,8 @@ const SimpleDashboardUpsell = ({
   setSelectedPurchase,
   handleCheckout,
   paymentLoading,
+  singlePrice,
 }) => {
-  const singlePrice = Number(envVars.singleDashboardPrice) || 9.99;
 
   // Auto-select first available dashboard if none selected
   useEffect(() => {

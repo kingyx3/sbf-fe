@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import PurchaseDashboardBlock from "./PurchaseDashboardBlock";
-import { envVars } from "../../../config/envConfig";
+import { deriveSalesOffers } from "../../../hooks/salesModel";
 
-const [currentCode, futureCode] = envVars.bundleDashboardOption;
+const [currentCode, futureCode] = ["Feb2027", "Feb2028"];
+const prices = { single: 2000, bundle: 2490, unlimited: 4990 };
 
 const PurchaseHarness = ({ availableDashboards, onCheckout }) => {
   const [selectedPurchase, setSelectedPurchase] = useState([]);
@@ -11,6 +12,7 @@ const PurchaseHarness = ({ availableDashboards, onCheckout }) => {
   return (
     <PurchaseDashboardBlock
       availableDashboards={availableDashboards}
+      offers={deriveSalesOffers(availableDashboards, null, prices)}
       selectedPurchase={selectedPurchase}
       setSelectedPurchase={setSelectedPurchase}
       handleCheckout={() => onCheckout(selectedPurchase.map(d => d.name))}
@@ -20,39 +22,31 @@ const PurchaseHarness = ({ availableDashboards, onCheckout }) => {
 };
 
 describe("PurchaseDashboardBlock", () => {
-  test.each([
-    {
-      label: "future exercise missing from catalog",
-      dashboards: [{ name: currentCode, preOrder: false }],
-    },
-    {
-      label: "empty catalog",
-      dashboards: [],
-    },
-    {
-      label: "complete catalog in reverse order",
-      dashboards: [
-        { name: futureCode, preOrder: true },
-        { name: currentCode, preOrder: false },
-      ],
-    },
-  ])("selects and checks out the full bundle with $label", ({ dashboards }) => {
+  test("only the complete approved bundle can be selected", () => {
     const onCheckout = jest.fn();
-    render(<PurchaseHarness availableDashboards={dashboards} onCheckout={onCheckout} />);
-
+    render(<PurchaseHarness availableDashboards={[
+      { name: futureCode, preOrder: true }, { name: currentCode, preOrder: false },
+    ]} onCheckout={onCheckout} />);
     fireEvent.click(screen.getByText("Bundle"));
     const checkout = screen.getByRole("button", { name: /Buy Bundle/ });
     expect(checkout).toBeEnabled();
     fireEvent.click(checkout);
-
     expect(onCheckout).toHaveBeenCalledWith([currentCode, futureCode]);
+  });
+  test("missing future exercise hides bundle", () => {
+    render(<PurchaseHarness availableDashboards={[{ name: currentCode, preOrder: false }]} onCheckout={jest.fn()} />);
+    expect(screen.queryByText("Bundle")).not.toBeInTheDocument();
+  });
+  test("empty catalogue has no checkout", () => {
+    render(<PurchaseHarness availableDashboards={[]} onCheckout={jest.fn()} />);
+    expect(screen.getByText(/Current offers are unavailable/)).toBeInTheDocument();
   });
 
   test("can switch from bundle to single and unlimited without retaining bundle codes", () => {
     const onCheckout = jest.fn();
     render(
       <PurchaseHarness
-        availableDashboards={[{ name: currentCode, preOrder: false }]}
+        availableDashboards={[{ name: currentCode, preOrder: false }, { name: futureCode, preOrder: true }]}
         onCheckout={onCheckout}
       />
     );
@@ -62,10 +56,11 @@ describe("PurchaseDashboardBlock", () => {
 
     fireEvent.click(screen.getByText("Single"));
     fireEvent.click(screen.getByRole("button", { name: /Buy .*Save/ }));
-    expect(onCheckout).toHaveBeenLastCalledWith(envVars.singleDashboardOption);
+    expect(onCheckout).toHaveBeenLastCalledWith([currentCode]);
 
     fireEvent.click(screen.getByText("Unlimited"));
     fireEvent.click(screen.getByRole("button", { name: /Get Lifetime Access/ }));
     expect(onCheckout).toHaveBeenLastCalledWith(["Unlimited"]);
   });
 });
+

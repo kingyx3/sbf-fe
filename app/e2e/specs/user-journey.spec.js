@@ -8,17 +8,10 @@ const ORIGIN = "http://127.0.0.1:4173";
 const DOCUMENTS = "http://127.0.0.1:8080/v1/projects/" + PROJECT + "/databases/(default)/documents";
 const OOB = "http://127.0.0.1:9099/emulator/v1/projects/" + PROJECT + "/oobCodes";
 
-// Use the same offer configuration as the application; prices and product codes
-// can change without requiring edits to the browser fixture.
-const configSource = fs.readFileSync(path.join(__dirname, "../../src/config/envConfig.js"), "utf8");
-function option(name) {
-  const match = configSource.match(new RegExp(name + ":\\s*(\\[[^\\]]+\\])"));
-  if (!match) throw new Error("Missing configured offer: " + name);
-  return JSON.parse(match[1]);
-}
-const single = option("singleDashboardOption");
-const bundle = option("bundleDashboardOption");
-const unlimited = option("unlimitedDashboardOption");
+// The emulator catalog is the source of the offers, not the application build.
+const single = ["Feb2026"];
+const bundle = ["Feb2026", "Feb2027"];
+const unlimited = ["Unlimited"];
 const pastCode = "Jul2025";
 const catalog = [
   { name: single[0], preOrder: false },
@@ -38,13 +31,20 @@ async function writeDoc(request, document, fields) {
   });
   expect(response.ok(), await response.text()).toBeTruthy();
 }
-async function seedCatalog(request, entries = catalog) {
+async function seedCatalog(request, entries = catalog, offers = null) {
   await writeDoc(request, "system/config", {
     sbfCodes: {
       arrayValue: { values: entries.map(({ name, preOrder }) => ({
         mapValue: { fields: { name: { stringValue: name }, preOrder: { booleanValue: preOrder } } },
       })) },
     },
+    ...(offers ? { salesOffers: { mapValue: { fields: {
+      current: { stringValue: offers.current },
+      next: { stringValue: offers.next },
+      prices: { mapValue: { fields: Object.fromEntries(
+        Object.entries(offers.prices).map(([key, value]) => [key, { integerValue: String(value) }])
+      ) } },
+    } } } } : {}),
   });
 }
 async function grant(request, uid, codes) {
@@ -193,22 +193,34 @@ for (const [name, codes, label] of [
   });
 }
 
-for (const entries of [[catalog[0]], []]) {
-  test("bundle remains selectable with " + (entries.length ? "missing future code" : "empty catalog"), async ({ page, request }) => {
-    await seedCatalog(request, entries);
-    const { email } = await login(page, request);
-    const requests = [];
-    await mockCallable(page, "createCheckoutSession", data => {
-      requests.push(data);
-      return { body: { result: { url: ORIGIN + "/payment-failure" } } };
-    });
-    await plan(page, "Bundle").click();
-    await expect(page.getByRole("button", { name: /^Buy Bundle/ })).toBeEnabled();
-    await checkoutButton(page).click();
-    await expect(page.getByRole("heading", { name: /Payment Failed/ })).toBeVisible();
-    expect(requests).toEqual([{ email, productCodes: bundle }]);
+test("missing future exercise cannot be sold as a bundle", async ({ page, request }) => {
+  await seedCatalog(request, [catalog[0]]);
+  await login(page, request);
+  await expect(plan(page, "Single")).toBeVisible();
+  await expect(plan(page, "Bundle")).toHaveCount(0);
+});
+
+test("exercise rollover updates the live offers and clears the old cart", async ({ page, request }) => {
+  await login(page, request);
+  await plan(page, "Bundle").click();
+  await expect(checkoutButton(page)).toBeEnabled();
+  await seedCatalog(request, [
+    { name: "Feb2026", preOrder: false },
+    { name: "Feb2027", preOrder: false },
+    { name: "Feb2028", preOrder: true },
+  ], { current: "Feb2027", next: "Feb2028", prices: { single: 2000, bundle: 2490, unlimited: 4990 } });
+  await expect(page.getByText("Feb2027 + Feb2028 (Pre-order)")).toBeVisible();
+  await expect(checkoutButton(page)).toBeDisabled();
+  await plan(page, "Bundle").click();
+  const requests = [];
+  await mockCallable(page, "createCheckoutSession", data => {
+    requests.push(data);
+    return { body: { result: { url: ORIGIN + "/payment-failure" } } };
   });
-}
+  await checkoutButton(page).click();
+  await expect(page.getByRole("heading", { name: /Payment Failed/ })).toBeVisible();
+  expect(requests[0].productCodes).toEqual(["Feb2027", "Feb2028"]);
+});
 
 test("checkout errors keep bundle selected, allow retry and prevent duplicate submission", async ({ page, request }) => {
   await login(page, request);
@@ -340,3 +352,4 @@ test("landing page encourages sign-up and keeps plan pricing behind authenticati
   await testInfo.attach("landing-page", { body: await page.screenshot({ fullPage: true, animations: "disabled" }), contentType: "image/png" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
+
