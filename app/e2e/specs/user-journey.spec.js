@@ -19,6 +19,7 @@ const catalog = [
   { name: pastCode, preOrder: false },
 ];
 
+const configSource = fs.readFileSync(path.join(__dirname, "../../src/config/envConfig.js"), "utf8");
 const source = fs.readFileSync(path.join(__dirname, "../../src/config/testData.js"), "utf8");
 const fixture = JSON.parse(source.slice(source.indexOf("["), source.lastIndexOf("]") + 1));
 const sample = fixture.filter(row => row.sbfCode === pastCode).slice(0, 40);
