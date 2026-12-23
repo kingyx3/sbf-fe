@@ -6,6 +6,7 @@ import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import SchoolList from "./SchoolList";
+import { mrtSummary } from "./filters/qualityValues";
 import { FaHome, FaMapMarkerAlt, FaTrain, FaSchool, FaDollarSign } from 'react-icons/fa';
 
 const FlatMap = ({ data, isDarkMode }) => {
@@ -79,8 +80,8 @@ const FlatMap = ({ data, isDarkMode }) => {
         <MarkerClusterGroup key={dataVersion}>
           {data.map((flat) => (
             <Marker 
-              key={flat.block + ", " + flat.unit} 
-              position={[flat.project_lat, flat.project_lon]} 
+              key={`${flat.sbfCode}|${flat.project_name}|${flat.block}|${flat.unit}`} 
+              position={[flat.block_lat ?? flat.project_lat, flat.block_lon ?? flat.project_lon]} 
               icon={createCustomIcon(flat.flat_type)}
             >
               <Popup maxWidth={220} minWidth={200} className="custom-popup">
@@ -93,7 +94,7 @@ const FlatMap = ({ data, isDarkMode }) => {
                     <FaMapMarkerAlt className="text-orange-500 w-2.5 h-2.5 flex-shrink-0" />
                     <span className="text-2xs text-gray-600 dark:text-gray-400 leading-none mr-1">Location:</span>
                     <span className="font-medium text-2xs leading-none">
-                      Block {flat.block} • {flat.unit}
+                      Block {flat.block} • {flat.unit}{flat.block_lat == null ? " (project pin)" : flat.block_location_source && flat.block_location_source !== "exercise_snapshot" ? " (pin confirmed later)" : ""}
                     </span>
                   </div>
                   
@@ -123,12 +124,7 @@ const FlatMap = ({ data, isDarkMode }) => {
                         {flat.nearest_mrt?.includes("LRT STATION") ? "LRT:" : "MRT:"}
                       </span>
                       <span className="font-medium text-2xs leading-none truncate">
-                        {flat.nearest_mrt && flat.walking_time_in_mins
-                          ? `${flat.nearest_mrt
-                              .replace(" MRT STATION", "")
-                              .replace(" LRT STATION", "")
-                              .trim()} (~${flat.walking_time_in_mins}min walk)`
-                          : "N/A"}
+                        {mrtSummary(flat)}
                       </span>
                     </div>
                     
@@ -139,11 +135,11 @@ const FlatMap = ({ data, isDarkMode }) => {
                         <div className="space-y-0">
                           <div className="flex items-start">
                             <span className="text-2xs font-medium text-gray-700 dark:text-gray-300 leading-none mr-1">1km:</span>
-                            <SchoolList schools={flat.schools_within_1km} isDarkMode={isDarkMode} compact={true} />
+                            <SchoolList schools={flat.block_lat === undefined && !flat.schools_within_1km?.length ? null : flat.schools_within_1km} isDarkMode={isDarkMode} compact={true} />
                           </div>
                           <div className="flex items-start">
-                            <span className="text-2xs font-medium text-gray-700 dark:text-gray-300 leading-none mr-1">2km:</span>
-                            <SchoolList schools={flat.schools_within_2km} isDarkMode={isDarkMode} compact={true} />
+                            <span className="text-2xs font-medium text-gray-700 dark:text-gray-300 leading-none mr-1">1–2km:</span>
+                            <SchoolList schools={flat.block_lat === undefined && !flat.schools_within_2km?.length ? null : flat.schools_within_2km} isDarkMode={isDarkMode} compact={true} />
                           </div>
                         </div>
                       </div>
@@ -192,3 +188,4 @@ const FlatMap = ({ data, isDarkMode }) => {
 };
 
 export default FlatMap;
+

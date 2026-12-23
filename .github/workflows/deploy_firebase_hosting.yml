@@ -2,75 +2,73 @@ name: Deploy to Firebase Hosting
 
 on:
   push:
-    branches:
-      - "main"
-      - "copilot/**"
-    paths:
-      - app/**
-      - app/src/**
-      - ".github/workflows/deploy_firebase_hosting.yml"
+    branches: [develop, main]
+  workflow_dispatch:
 
-  pull_request:
-    branches:
-      - "develop"
-    types: [opened, synchronize, reopened]
-    paths:
-      - app/**
-      - app/src/**
-      - ".github/workflows/deploy_firebase_hosting.yml"
-      
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: hosting-${{ github.ref }}
+  cancel-in-progress: false
+
 defaults:
   run:
     working-directory: app
 
 jobs:
   build_and_deploy:
-    runs-on: ubuntu-latest
-    permissions:
-      checks: write
-      pull-requests: write
-      contents: read
+    if: github.ref == 'refs/heads/develop' || (github.ref == 'refs/heads/main' && github.event_name == 'push')
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Cache Node Modules
-        id: cache-npm
-        uses: actions/cache@v5
+        uses: actions/checkout@v7
         with:
-          path: app/node_modules # Caching dependencies
-          key: ${{ runner.os }}-node-${{ hashFiles('app/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-${{ hashFiles('app/package-lock.json') }}
-            ${{ runner.os }}-node-\
-
-      - name: Install dependencies
-        if: steps.cache-npm.outputs.cache-hit != 'true'
-        run: npm ci
-
-      - name: Build the project (Development)
-        if: github.ref != 'refs/heads/main'
-        run: REACT_APP_NODE_ENV=development npm run build
-
-      - name: Build the project (Production)
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Build Development
+        if: github.ref == 'refs/heads/develop'
+        run: npm run build
+        env:
+          REACT_APP_NODE_ENV: development
+          REACT_APP_TEST_MODE: 'false'
+          REACT_APP_E2E_EMULATORS: 'false'
+      - name: Build Production
         if: github.ref == 'refs/heads/main'
-        run: REACT_APP_NODE_ENV=production npm run build
-
+        run: npm run build
+        env:
+          REACT_APP_NODE_ENV: production
+          REACT_APP_TEST_MODE: 'false'
+          REACT_APP_E2E_EMULATORS: 'false'
+      - name: Verify current branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq '.object.sha')
+          [[ "$current" == "$GITHUB_SHA" ]] || {
+            echo "::error::Branch advanced; the latest push will build and deploy."; exit 1;
+          }
       - name: Deploy to Firebase (Development)
-        if: github.ref != 'refs/heads/main'
+        if: github.ref == 'refs/heads/develop'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          repoToken: ${{ github.token }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SBFHERO_DEV }}
           channelId: live
           projectId: sbfhero-dev
           entryPoint: app
-
       - name: Deploy to Firebase (Production)
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          repoToken: ${{ github.token }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SBFHERO_92C25 }}
           channelId: live
           projectId: sbfhero-92c25

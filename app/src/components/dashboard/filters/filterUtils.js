@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { walkingValue, roiValue, numericRange, schoolsWithin2km } from "./qualityValues";
 
 /**
  * Calculate min/max ranges for numeric fields based on data
@@ -32,39 +33,15 @@ export const calculateRanges = (data, includeLrt) => {
   const minPricePSF = Math.min(...data.map((item) => item.price_psf || 0));
   const maxPricePSF = Math.max(...data.map((item) => item.price_psf || 0));
   
-  const minWalkingTime = Math.min(...data.map((item) => 
-    includeLrt 
-      ? item.mrt_lrt_walking_time_in_mins || item.walking_time_in_mins || 0
-      : item.walking_time_in_mins || 0
-  ));
-  const maxWalkingTime = Math.max(...data.map((item) => 
-    includeLrt 
-      ? item.mrt_lrt_walking_time_in_mins || item.walking_time_in_mins || 0
-      : item.walking_time_in_mins || 0
-  ));
-  
-  const minWalkingDist = Math.min(...data.map((item) => 
-    includeLrt 
-      ? item.mrt_lrt_walking_distance_in_m || item.walking_distance_in_m || 0
-      : item.walking_distance_in_m || 0
-  ));
-  const maxWalkingDist = Math.max(...data.map((item) => 
-    includeLrt 
-      ? item.mrt_lrt_walking_distance_in_m || item.walking_distance_in_m || 0
-      : item.walking_distance_in_m || 0
-  ));
+  const [minWalkingTime, maxWalkingTime] = numericRange(data.map(item => walkingValue(item, includeLrt, "walking_time_in_mins")), [0, 60]);
+  const [minWalkingDist, maxWalkingDist] = numericRange(data.map(item => walkingValue(item, includeLrt, "walking_distance_in_m")), [0, 5000]);
 
   const minLease = Math.min(...data.map((item) => item.max_lease || 0));
   const maxLease = Math.max(...data.map((item) => item.max_lease || 0));
   const minLevel = Math.min(...data.map((item) => item.level || 0));
   const maxLevel = Math.max(...data.map((item) => item.level || 50));
 
-  // Calculate ROI range from items that have both price and resale value
-  const roiValues = data
-    .filter(item => item.price && item.approximate_resale_value)
-    .map(item => ((item.approximate_resale_value - item.price) / item.price) * 100);
-  const minROI = roiValues.length ? Math.min(...roiValues) : -50;
-  const maxROI = roiValues.length ? Math.max(...roiValues) : 100;
+  const [minROI, maxROI] = numericRange(data.map(roiValue), [-50, 100]);
 
   return {
     minPrice,
@@ -143,7 +120,7 @@ export const extractFilterOptions = (data, sbfCodeData = null) => {
     });
 
     // 2km schools
-    (item.schools_within_2km || []).forEach((school) => {
+    schoolsWithin2km(item).forEach((school) => {
       if (school?.SCHOOLNAME) {
         schoolsWithin2kmSet.add(school.SCHOOLNAME);
       }

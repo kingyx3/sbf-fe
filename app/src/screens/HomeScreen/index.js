@@ -14,17 +14,18 @@ const HomeScreen = ({ user, isDarkMode }) => {
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [selection, setSelection] = useState({ key: "", items: [] });
   const checkoutPending = useRef(false);
-  const { dashboards, isLoading, error: catalogError } = useListSbfCodes();
+  const { dashboards, offers, isLoading, error: catalogError } = useListSbfCodes();
   const { snapshot, retry } = useDashboardAccess(user?.uid);
   const codes = snapshot?.codes;
   const access = useMemo(() => deriveAccess(dashboards, codes), [dashboards, codes]);
   // Changing entitlements invalidates previous selections and dashboard filters.
   const accessKey = JSON.stringify([snapshot?.uid, codes, access.accessibleCodes]);
-  const selectedPurchase = selection.key === accessKey ? selection.items : [];
-  const setSelectedPurchase = items => setSelection({ key: accessKey, items });
+  const offerKey = JSON.stringify([accessKey, offers, access.availableDashboards]);
+  const selectedPurchase = selection.key === offerKey ? selection.items : [];
+  const setSelectedPurchase = items => setSelection({ key: offerKey, items });
 
   const handleCheckout = async () => {
-    if (checkoutPending.current || !snapshot || snapshot.error) return;
+    if (checkoutPending.current || !snapshot || snapshot.error || !offers) return;
     const productCodes = [...new Set(selectedPurchase.map(item => item.name))];
     if (!productCodes.length || access.unlimited ||
         productCodes.some(code => codes.includes(code)) ||
@@ -48,9 +49,10 @@ const HomeScreen = ({ user, isDarkMode }) => {
   if (!snapshot || isLoading) return <LoadingSpinner />;
   if (snapshot.error) return <NetworkErrorBoundary error={snapshot.error} retry={retry} />;
 
-  const upsell = !access.unlimited && access.availableDashboards.length > 0 && (
+  const upsell = offers && !access.unlimited && access.availableDashboards.length > 0 && (
     <SimpleDashboardUpsell
-      key={accessKey}
+      key={offerKey}
+      singlePrice={offers?.prices.single / 100}
       availableDashboards={access.availableDashboards}
       selectedPurchase={selectedPurchase}
       setSelectedPurchase={setSelectedPurchase}
@@ -63,6 +65,7 @@ const HomeScreen = ({ user, isDarkMode }) => {
     <div className="relative min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
       {!access.hasAccess ? (
         <PurchaseDashboardBlock
+          offers={offers}
           availableDashboards={access.availableDashboards}
           selectedPurchase={selectedPurchase}
           setSelectedPurchase={setSelectedPurchase}
@@ -100,3 +103,4 @@ const HomeScreen = ({ user, isDarkMode }) => {
 };
 
 export default HomeScreen;
+

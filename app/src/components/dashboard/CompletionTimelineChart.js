@@ -88,18 +88,15 @@ const CompletionTimelineChart = ({ data, isDarkMode }) => {
         let hasOverdue = false;
 
         data.forEach(flat => {
-            const topDate = flat.top_date || flat.top_delay_date;
+            const topDate = flat.top_delay_date || flat.top_date;
             if (topDate === 'Completed') {
                 hasCompleted = true;
             } else {
                 const quarter = parseTopDateToQuarter(topDate);
                 if (quarter) {
-                    // Check if this quarter is overdue
-                    if (isQuarterPast(quarter)) {
-                        hasOverdue = true; // Mark that we have overdue units (will add to Completed)
-                    } else {
-                        uniqueQuarters.add(quarter); // Only add future quarters
-                    }
+                    // A past estimate does not establish actual key availability.
+                    if (isQuarterPast(quarter)) hasOverdue = true;
+                    else uniqueQuarters.add(quarter);
                 } else {
                     uniqueQuarters.add('Other');
                 }
@@ -109,12 +106,19 @@ const CompletionTimelineChart = ({ data, isDarkMode }) => {
         // Dynamically create completion categories based on found quarters
         const completionCategories = {};
 
-        // Always include 'Completed' if we have completed units OR overdue units
-        if (hasCompleted || hasOverdue) {
+        // Only explicit completed evidence belongs in the completed category.
+        if (hasCompleted) {
             completionCategories['Completed'] = {
-                label: 'Ready to Move In',
+                label: 'Recorded Completed',
                 units: [],
                 color: isDarkMode ? "rgba(34, 197, 94, 0.8)" : "rgba(22, 163, 74, 0.8)"
+            };
+        }
+
+        if (hasOverdue) {
+            completionCategories['Overdue'] = {
+                label: 'Past Estimate / Unverified', units: [],
+                color: isDarkMode ? "rgba(245, 158, 11, 0.8)" : "rgba(217, 119, 6, 0.8)"
             };
         }
 
@@ -142,7 +146,7 @@ const CompletionTimelineChart = ({ data, isDarkMode }) => {
             { dark: "rgba(239, 68, 68, 0.8)", light: "rgba(220, 38, 38, 0.8)" }      // Red
         ];
 
-        // Add future quarters only (overdue quarters will be moved to "Ready to Move In")
+        // Add future quarters; overdue estimates remain unverified.
         sortedQuarters.forEach((quarter, index) => {
             const colorIndex = index % quarterColors.length;
             const colors = quarterColors[colorIndex];
@@ -158,7 +162,7 @@ const CompletionTimelineChart = ({ data, isDarkMode }) => {
         // Always include 'Other' if it exists
         if (uniqueQuarters.has('Other')) {
             completionCategories['Other'] = {
-                label: 'Future/Other',
+                label: 'Unknown Estimate',
                 units: [],
                 color: isDarkMode ? "rgba(156, 163, 175, 0.8)" : "rgba(107, 114, 128, 0.8)"
             };
@@ -166,7 +170,7 @@ const CompletionTimelineChart = ({ data, isDarkMode }) => {
 
         // Categorize each unit using the dynamic categories
         data.forEach(flat => {
-            const topDate = flat.top_date || flat.top_delay_date || 'Other';
+            const topDate = flat.top_delay_date || flat.top_date || 'Other';
 
             if (topDate === 'Completed') {
                 if (completionCategories['Completed']) {
@@ -175,10 +179,10 @@ const CompletionTimelineChart = ({ data, isDarkMode }) => {
             } else {
                 const quarter = parseTopDateToQuarter(topDate);
                 if (quarter) {
-                    // Check if quarter is overdue - if so, add to "Ready to Move In"
+                    // A past expected date is not evidence of completed construction.
                     if (isQuarterPast(quarter)) {
-                        if (completionCategories['Completed']) {
-                            completionCategories['Completed'].units.push(flat);
+                        if (completionCategories['Overdue']) {
+                            completionCategories['Overdue'].units.push(flat);
                         }
                     } else if (completionCategories[quarter]) {
                         // Future quarter - add to its category
@@ -240,9 +244,9 @@ const CompletionTimelineChart = ({ data, isDarkMode }) => {
         const completedUnits = completionCategories['Completed'] ? completionCategories['Completed'].units.length : 0;
         const upcomingUnits = totalUnits - completedUnits;
 
-        // Find peak quarter excluding "Ready to Move In" units
+        // Find peak quarter excluding "Recorded Completed" units
         const peakQuarter = categories
-            .filter(cat => cat.key !== 'Completed' && cat.key !== 'Other')
+            .filter(cat => cat.key !== 'Completed' && cat.key !== 'Other' && cat.key !== 'Overdue')
             .reduce((max, cat) => cat.count > max.count ? cat : max, { count: 0, label: 'N/A' });
 
 
@@ -386,7 +390,7 @@ const CompletionTimelineChart = ({ data, isDarkMode }) => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
                 <div className={`p-3 rounded-lg ${isDarkMode ? "bg-slate-800" : "bg-gray-100"}`}>
                     <p className={`text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}>
-                        Ready Now
+                        Recorded Completed
                     </p>
                     <p className="text-lg font-bold text-green-500">
                         {timelineData.stats.completedUnits} units ({timelineData.stats.completedPercentage.toFixed(1)}%)
@@ -394,7 +398,7 @@ const CompletionTimelineChart = ({ data, isDarkMode }) => {
                 </div>
                 <div className={`p-3 rounded-lg ${isDarkMode ? "bg-slate-800" : "bg-gray-100"}`}>
                     <p className={`text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}>
-                        Coming Soon
+                        Not Confirmed Complete
                     </p>
                     <p className="text-lg font-bold text-blue-500">
                         {timelineData.stats.upcomingUnits} units ({(100 - timelineData.stats.completedPercentage).toFixed(1)}%)

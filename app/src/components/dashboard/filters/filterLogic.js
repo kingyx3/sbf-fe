@@ -1,7 +1,9 @@
+import { walkingValue, roiValue, optionalRangeMatches, schoolsWithin2km } from "./qualityValues";
+
 /**
  * Filter data based on current filter settings
  */
-export const filterData = (data, filters, includeLrt) => {
+export const filterData = (data, filters, includeLrt, defaultRanges = {}) => {
   if (!Array.isArray(data)) {
     return [];
   }
@@ -31,7 +33,7 @@ export const filterData = (data, filters, includeLrt) => {
             (school) => school.SCHOOLNAME === filterSchool.name))) &&
       (!filters.schools_within_2km?.length ||
         filters.schools_within_2km.some((filterSchool) =>
-          (item.schools_within_2km || []).some(
+          schoolsWithin2km(item).some(
             (school) => school.SCHOOLNAME === filterSchool.name))) &&
       (filters.repurchased == null ||
         item.repurchased === filters.repurchased) &&
@@ -47,14 +49,8 @@ export const filterData = (data, filters, includeLrt) => {
         item.price_psf >= filters.pricePSFRange[0]) &&
       (filters.pricePSFRange?.[1] == null ||
         item.price_psf <= filters.pricePSFRange[1]) &&
-      (filters.walkingTimeRange?.[0] == null ||
-        (includeLrt ? item.mrt_lrt_walking_time_in_mins || item.walking_time_in_mins : item.walking_time_in_mins) >= filters.walkingTimeRange[0]) &&
-      (filters.walkingTimeRange?.[1] == null ||
-        (includeLrt ? item.mrt_lrt_walking_time_in_mins || item.walking_time_in_mins : item.walking_time_in_mins) <= filters.walkingTimeRange[1]) &&
-      (filters.walkingDistRange?.[0] == null ||
-        (includeLrt ? item.mrt_lrt_walking_distance_in_m || item.walking_distance_in_m : item.walking_distance_in_m) >= filters.walkingDistRange[0]) &&
-      (filters.walkingDistRange?.[1] == null ||
-        (includeLrt ? item.mrt_lrt_walking_distance_in_m || item.walking_distance_in_m : item.walking_distance_in_m) <= filters.walkingDistRange[1]) &&
+      optionalRangeMatches(walkingValue(item, includeLrt, "walking_time_in_mins"), filters.walkingTimeRange, defaultRanges.walkingTimeRange) &&
+      optionalRangeMatches(walkingValue(item, includeLrt, "walking_distance_in_m"), filters.walkingDistRange, defaultRanges.walkingDistRange) &&
       (filters.maxLeaseRange?.[0] == null ||
         item.max_lease >= filters.maxLeaseRange[0]) &&
       (filters.maxLeaseRange?.[1] == null ||
@@ -63,12 +59,7 @@ export const filterData = (data, filters, includeLrt) => {
         item.level >= filters.levelRange[0]) &&
       (filters.levelRange?.[1] == null ||
         item.level <= filters.levelRange[1]) &&
-      (filters.roiRange?.[0] == null ||
-        (item.price && item.approximate_resale_value && item.approximate_resale_value > 0 &&
-        ((item.approximate_resale_value - item.price) / item.price * 100) >= filters.roiRange[0])) &&
-      (filters.roiRange?.[1] == null ||
-        (item.price && item.approximate_resale_value && item.approximate_resale_value > 0 &&
-        ((item.approximate_resale_value - item.price) / item.price * 100) <= filters.roiRange[1])) &&
+      optionalRangeMatches(roiValue(item), filters.roiRange, defaultRanges.roiRange) &&
       (filters.ethnicGroup == null ||
         (() => {
           if (filters.ethnicGroup === "Chinese") return item.chinese_quota > 0;
